@@ -16,13 +16,13 @@ Statuses: Proposed -> Approved -> In progress -> Delivered -> Accepted (or Rejec
 Verified on the delivered build (RTX 3070 Ti, Windows 11):
 - Compile clean, 6 of 6 EditMode tests.
 - Automated playtest with simulated keyboard and mouse: 60 checks passed, covering three consecutive matches (one per class), throws, charge and cancel, impact cases, recovery, refill, sprinkler, barrel, pause and results. Its matches are shortened to 24 s.
-- 4 full-length headless bot matches: score, picture and winner agreed, all bots active, no stuck bot, no overlong ragdoll. 18 earlier Playful matches on near-final tuning split 5/7/6 between the teams.
+- 4 full-length headless bot matches: score, picture and winner agreed, all bots active, no stuck bot, no overlong ragdoll. 18 earlier Playful matches on near-final tuning split 4/7/7 between cyan, orange and raspberry.
 - 1920x1080 with 12 characters: 2.3 ms average on High, 2.0 ms on Performance, worst frame 10 ms.
 
 Not verified: play by a person, how the sounds sound, other hardware.
 
 Known issues:
-- Bots fight about as much as they paint on Playful, so expect to be soaked roughly every 30-40 s in busy areas.
+- Bots fight about as much as they paint on Playful, so expect to be soaked roughly every 30-50 s in busy areas.
 - Large objects close behind the camera can crowd the view near inflatables and under the deck.
 - Keyboard and mouse only; keys cannot be rebound.
 - Percentages use the system's decimal separator.
