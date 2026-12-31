@@ -20,9 +20,9 @@ namespace SplashClash
         public static readonly Color Water = H("#BFEBFF"), Danger = H("#FF5A4F"), Good = H("#58D68D");
         public static readonly Color SunLight = H("#FFF0D6"), AmbientSky = H("#A9CDF0"), AmbientEquator = H("#B9C6C4"), AmbientGround = H("#7E8466");
 
-        public static readonly Color[] Team = { H("#12BFE6"), H("#FF9420"), H("#E3246B") };
-        public static readonly Color[] TeamDark = { H("#0B7FA6"), H("#C8620A"), H("#9E1248") };
-        public static readonly Color[] TeamLight = { H("#9BEBFA"), H("#FFD196"), H("#FF9DBF") };
+        public static readonly Color[] Team = { H("#12BFE6"), H("#FF9420"), H("#E3246B"), H("#7C4DF0"), H("#F2D90C"), H("#0E9E6E") };
+        public static readonly Color[] TeamDark = { H("#0B7FA6"), H("#C8620A"), H("#9E1248"), H("#4B28AE"), H("#A88F00"), H("#06664A") };
+        public static readonly Color[] TeamLight = { H("#9BEBFA"), H("#FFD196"), H("#FF9DBF"), H("#CDB8FF"), H("#FFF29A"), H("#92E8C8") };
         public static readonly Color Neutral = H("#D9DCD3");
         public static Color Skin(int i) { switch (i & 3) { case 0: return Skin1; case 1: return Skin2; case 2: return Skin3; default: return Skin4; } }
         public static Color Alpha(this Color c, float a) { c.a = a; return c; }
@@ -30,8 +30,10 @@ namespace SplashClash
 
     public static class Teams
     {
-        public static readonly string[] Names = { "Tidal", "Citrus", "Razz" };
+        public static readonly string[] Names = { "Tidal", "Citrus", "Razz", "Grape", "Lemon", "Clover" };
+        /// <summary>The first three are teams; free-for-all gives every player a side of their own.</summary>
+        public const int Max = 6;
         /// <summary>Icon drawn next to every team colour so the teams never rely on hue alone.</summary>
-        public static readonly string[] Symbols = { "drop", "sun", "star" };
+        public static readonly string[] Symbols = { "drop", "sun", "star", "diamond", "triangle", "clover" };
     }
 }

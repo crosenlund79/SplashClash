@@ -1,12 +1,31 @@
-# Splash Clash - game design (M001)
+# Splash Clash - game design (M002)
 
 ## Pillars
-1. **The ground is the score.** The largest share of paintable ground wins. Knockouts only buy time.
+1. **The ground is the score** in Splash Battle, the main mode. The largest share of paintable ground wins and knockouts only buy time. The other modes have their own goal.
 2. **Balloons are slapstick.** Reactions follow from what hit you, where and how fast.
 3. **Everyone gets back up.** Nothing is lethal, recovery is quick, and nobody can be juggled.
 
-## Match
-3 teams of 4 (Tidal/drop/cyan, Citrus/sun/orange, Razz/star/raspberry), 4 minutes. Neutral ground stays in the percentage. Teams field 2 Sprayers, 1 Bomber and 1 Defender by default; the player replaces one of them.
+4. **Every hit is felt.** Whoever lands or takes one knows at once, and only registered hits give feedback.
+
+## Modes
+| Mode | Wins | Sides |
+| --- | --- | --- |
+| Splash Battle | Largest share of ground (neutral ground stays in the percentage) | 2-3 teams of 1-5 |
+| Water Fight | Most opponents soaked | 2-3 teams of 1-5 |
+| Free-for-All | Most opponents soaked, everyone alone | 2-6 players |
+| King of the Splash | Most seconds with more players in the ring than any other side; it moves every 40 s with 6 s notice | 2-3 teams of 1-5 |
+
+Setup also picks arena, length (2-8 min), bot classes and bot skill. The standard match is 3 teams of 4 for 4 minutes with 2 Sprayers, 1 Bomber and 1 Defender per team; the player replaces one of them. Sides: Tidal/drop, Citrus/sun, Razz/star, and in Free-for-All also Grape/diamond, Lemon/triangle, Clover/clover.
+
+## Hit feedback
+| Tier | When | Crosshair | On the body |
+| --- | --- | --- | --- |
+| Light | Stream | Dots, closing to a ring while it stays on target | Ticks that grow and rise in pitch |
+| Indirect | Splash from a near burst | Rounded brackets | Small fan on the side facing the burst |
+| Direct | Slug, balloon or blast on the body | Cross | Slap, flash, larger fan |
+| Power | Knockdown or worse, balloon to the head, any direct Large/XXL | Gold cross with rays | Crash, stars, ground ring; XXL adds a dome and a column of water |
+
+Water that lands beside somebody only splashes on the ground. The struck part reacts and gets wet first. Clothes darken in their own colour with drops and running streaks, so teams stay readable.
 
 ## Classes
 | | Sprayer | Bomber | Defender |
@@ -16,6 +35,17 @@
 | Right click | Wide burst | Charged throw | Pressure blast |
 | Q | Pressure Surge | Splash Party | Inflatable Barricade |
 | Weakness | Little impact, short range | Water hungry, gaps between throws | Slow, least coverage |
+
+## Water guns
+Everybody carries one next to the class equipment. A gun has its own reservoir that is pumped full from the tank; taps fill both.
+
+| | Style | Best at | Soak | Reservoir | Movement |
+| --- | --- | --- | --- | --- | --- |
+| Squirt Pistol | Precise single shots | 3-11 m | 5.4 per 0.19 s | 14 | 107% |
+| Rapid Blaster | Wide hail | 2-10 m | 2.3 per 0.07 s | 48 | 95% |
+| Tank Rifle | Steady stream | 5-15 m | 3.1 per 0.105 s | 90 | 86% |
+| Long Shot | Hold for pressure, release | 9-21 m | 8 / 17 / 30 | 7 | 90% |
+| Drencher | Ten-drop wall | 0-5 m | up to 41 per 0.8 s | 6 | 84% |
 
 ## Balloons
 | | Mass | Launch m/s | Water | Splash radius | Interval |
@@ -32,5 +62,17 @@ Flinch 4, stagger 14, knockdown 23, ragdoll 31. Closing speed includes both move
 
 Two intended ways to a ragdoll: a fast small balloon to the head, or a square Large/XXL hit.
 
-## Arena: Backyard Blitz
-Threefold symmetric, so starts are equal. Each sector has a base, a deck with ramps and slide (walkable underneath), a mound, inflatable cover, garden flank, tap, three splash barrels and its own landmark (duck, ice cream, flamingo). The paddling pool with the claimable sprinkler is the shared centre.
+## Bots
+Bots have the player's equipment and rules. Each one has its own boldness, steadiness, caution, preferred flank and liking for its gun. They retreat when they take much water at once, refill before they are empty, chase drenched opponents, come from the side, help teammates under fire, sidestep balloons they notice in time, and pick gun or class equipment by distance.
+
+## Arenas
+All three are threefold symmetric, so starts are equal.
+
+### Backyard Blitz
+ Each sector has a base, a deck with ramps and slide (walkable underneath), a mound, inflatable cover, garden flank, tap, three splash barrels and its own landmark (duck, ice cream, flamingo). The paddling pool with the claimable sprinkler is the shared centre.
+
+### Neighborhood Park
+Open and wide. A bandstand on a hill in the middle looks over the meadow; hedges, trees, picnic tables and a sand castle break it up. Bushes hide people from bots until they shoot or come close. A climbing tower with stairs on both sides stands between each pair of bases. Rewards range and lobs.
+
+### Summer Camp
+Close and crooked. Each sector has a mess hall to run through, a closed bunkhouse, a boathouse with a roof terrace, tents, canoe racks and a wood pile. The quick refill is under the water tower in the central square, contested by everybody; the safe taps are by the fence. Rewards corners and short range.

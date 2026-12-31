@@ -34,6 +34,7 @@ namespace SplashClash
         public void Fire(Participant owner, WeaponStats w, Vector3 from, Vector3 vel, float size, float paintScale, bool slug = false)
         {
             if (_count >= Max) return;
+            owner.Stats.projectiles++;
             _b[_count++] = new Bolt { owner = owner, w = w, pos = from, vel = vel, size = size * Random.Range(0.85f, 1.2f), paint = paintScale, team = owner.Team, slug = slug, drip = w.dripSpacing * Random.value };
         }
 
@@ -49,7 +50,7 @@ namespace SplashClash
             float dt = Time.deltaTime;
             for (int i = _count - 1; i >= 0; i--)
                 if (Step(ref _b[i], dt)) _b[i] = _b[--_count];
-            if (!World.Headless) Draw();
+            if (!World.Headless && SystemInfo.supportsInstancing) Draw();
         }
 
         bool Step(ref Bolt b, float dt)
@@ -94,14 +95,14 @@ namespace SplashClash
             if (tag != null)
             {
                 Vector3 push = b.vel.normalized * w.knockback; push.y = Mathf.Max(0f, push.y) * 0.3f;
+                bool sent = b.owner != null && b.owner.Team == b.team;
+                if (sent && tag.owner.CanBeHit) b.owner.Stats.projectileHits++;
                 tag.owner.ReceiveHit(new HitInfo
                 {
-                    attacker = b.owner != null && b.owner.Team == b.team ? b.owner : null, point = h.point, velocity = b.vel, soak = w.soak, region = tag.region, body = tag.body, directness = 1f,
+                    kind = b.slug ? HitKind.Slug : HitKind.Stream, normal = h.normal, attacker = b.owner != null && b.owner.Team == b.team ? b.owner : null, point = h.point, velocity = b.vel, soak = w.soak, region = tag.region, body = tag.body, directness = 1f,
                     mass = w.impactMass, reactionModifier = 1f, headshotModifier = 1f, impulseModifier = 1f, cap = (ReactionLevel)w.maxReaction, push = push
                 });
                 World.Credit(b.owner, World.Territory.PaintBelow(h.point, w.paintRadius * 0.7f, w.paintStrength, b.team, 2.5f));
-                FxManager.Splat(h.point, h.normal, c, b.slug ? 12 : 3, b.slug ? 1.5f : 1f);
-                AudioManager.Play(b.slug ? Sfx.HitBody : Sfx.Patter, h.point, b.slug ? 0.8f : 0.3f);
                 return;
             }
             var target = h.collider.GetComponentInParent<IWaterTarget>();

@@ -8,6 +8,16 @@ namespace SplashClash
     /// <summary>A loaded arena: spawns, stations, territory, navigation and the points AI can choose to paint.</summary>
     public sealed class Arena : MonoBehaviour
     {
+        /// <summary>A place the ring of King of the Splash can visit.</summary>
+        public struct Zone { public Vector3 position; public float radius; public Zone(Vector3 p, float r) { position = p; radius = r; } }
+
+        public ArenaId Id;
+        public readonly List<Zone> Zones = new List<Zone>();
+        public readonly List<Vector3> SoloSpawns = new List<Vector3>();
+        public readonly List<Vector3> Bushes = new List<Vector3>();
+        /// <summary>Tiles from which at least one direction is blocked nearby: candidates for hiding and ambushes.</summary>
+        public readonly List<Vector3> CoverSpots = new List<Vector3>();
+        public readonly GameObject[] Pads = new GameObject[3], NeutralPads = new GameObject[3];
         public struct Tile { public Vector3 position; public int bx, bz, layer; }
 
         public TerritoryMap Territory;
@@ -20,7 +30,7 @@ namespace SplashClash
         public SprinklerStation Sprinkler;
         public Vector3[] SpawnCenters;
         public float[] SpawnYaw;
-        public float PoolRadius = 4.6f, Radius = 25.6f;
+        public float PoolRadius, Radius = 25.6f;
         NavMeshDataInstance _nav;
         static PhysicsMaterial s_bouncy;
         static readonly Collider[] s_near = new Collider[32];
@@ -40,6 +50,7 @@ namespace SplashClash
             Physics.SyncTransforms();
             Territory = gameObject.AddComponent<TerritoryMap>();
             var area = new Bounds(Vector3.zero, new Vector3(Radius * 2f, 10f, Radius * 2f));
+            cfg.territory.teams = Teams.Max;
             Territory.Build(area, surfaces, Layers.ArenaMask, cfg.territory, p =>
             {
                 Vector3 f = new Vector3(p.x, 0f, p.z);
@@ -50,12 +61,45 @@ namespace SplashClash
             World.Territory = Territory;
             BuildNavigation();
             BuildTiles();
+            // Solo spawns: the three pads plus the points between them, all snapped to walkable ground.
+            SoloSpawns.InsertRange(0, SpawnCenters);
+            NavMeshHit h;
+            for (int i = 0; i < SoloSpawns.Count; i++) if (NavMesh.SamplePosition(SoloSpawns[i], out h, 3f, NavMesh.AllAreas)) SoloSpawns[i] = h.position + Vector3.up * 0.05f;
+            foreach (var t in Tiles)
+            {
+                if (((t.bx * 7 + t.bz * 13) & 1) == 0) continue;
+                for (int a = 0; a < 8; a++) if (Physics.Raycast(t.position + Vector3.up * 1.1f, Quaternion.Euler(0f, a * 45f, 0f) * Vector3.forward, 1.7f, Layers.ArenaMask, QueryTriggerInteraction.Ignore)) { CoverSpots.Add(t.position); break; }
+            }
+        }
+
+        /// <summary>Colours the pads that are in use and greys out the others.</summary>
+        public void Assign(int teams)
+        {
+            for (int i = 0; i < 3; i++) { if (Pads[i]) Pads[i].SetActive(i < teams); if (NeutralPads[i]) NeutralPads[i].SetActive(i >= teams); }
+        }
+
+        /// <summary>A team's own pad. Solo players have none.</summary>
+        public bool Home(int team, out Vector3 at)
+        {
+            bool has = team < 3 && (World.Match == null || !World.Match.Setup.Solo);
+            at = has ? SpawnCenters[team] : Vector3.zero;
+            return has;
+        }
+
+        /// <summary>Removes the arena at once, so the next one can be built in the same frame.</summary>
+        public void Unload()
+        {
+            if (_nav.valid) _nav.Remove();
+            gameObject.SetActive(false);
+            foreach (var f in GetComponentsInChildren<MeshFilter>(true)) if (f.sharedMesh) Destroy(f.sharedMesh);
+            foreach (var c in GetComponentsInChildren<MeshCollider>(true)) if (c.sharedMesh) Destroy(c.sharedMesh);
+            Destroy(gameObject);
         }
 
         void BuildNavigation()
         {
             var sources = new List<NavMeshBuildSource>();
-            var bounds = new Bounds(new Vector3(0f, 2f, 0f), new Vector3(60f, 12f, 60f));
+            var bounds = new Bounds(new Vector3(0f, 2f, 0f), new Vector3(64f, 14f, 64f));
             NavMeshBuilder.CollectSources(bounds, Layers.ArenaMask, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
             var s = NavMesh.GetSettingsByID(0);
             s.agentRadius = 0.42f; s.agentHeight = 1.7f; s.agentSlope = 42f; s.agentClimb = 0.32f;
@@ -97,9 +141,10 @@ namespace SplashClash
         {
             var cfg = GameConfig.Active.match;
             Vector3 at = p.Position;
-            if ((at - SpawnCenters[p.Team]).sqrMagnitude < 3.2f * 3.2f) return cfg.spawnRefillPerSecond;
+            Vector3 home;
+            if (Home(p.Team, out home) && (at - home).sqrMagnitude < 3.2f * 3.2f) return cfg.spawnRefillPerSecond;
             foreach (var s in Stations) if ((at - s.transform.position).sqrMagnitude < s.Range * s.Range) return s.Contested ? cfg.stationRefillPerSecond * 0.4f : cfg.stationRefillPerSecond;
-            if (at.y < 0.8f && new Vector2(at.x, at.z).magnitude < PoolRadius) return cfg.poolRefillPerSecond;
+            if (PoolRadius > 0f && at.y < 0.8f && new Vector2(at.x, at.z).magnitude < PoolRadius) return cfg.poolRefillPerSecond;
             return 0f;
         }
 
@@ -129,7 +174,7 @@ namespace SplashClash
         void FixedUpdate()
         {
             for (int i = 0; i < Toys.Count; i++)
-                if (Toys[i].position.y < -2f || Toys[i].position.magnitude > 34f) { Toys[i].position = _toyHome[i] + Vector3.up * 3f; Toys[i].linearVelocity = Vector3.zero; }
+                if (Toys[i].position.y < -2f || Toys[i].position.magnitude > Radius + 8f) { Toys[i].position = _toyHome[i] + Vector3.up * 3f; Toys[i].linearVelocity = Vector3.zero; }
         }
 
         void OnDestroy() { if (_nav.valid) _nav.Remove(); }

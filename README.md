@@ -1,14 +1,17 @@
 # Splash Clash
 
-Three teams, one backyard, nobody stays dry. A playful third-person water battle by FrogBox Games where **covering the ground wins**, and a well-thrown water balloon sends people flying.
+Three arenas, four ways to play, nobody stays dry. A playful third-person water battle by FrogBox Games where **covering the ground wins** the main mode, and a well-thrown water balloon sends people flying.
 
-![Live match](docs/media/m001/05_live_match.jpg)
+![Live match](docs/media/m002/match_backyard.jpg)
 
-Milestone **M001 - First Splash**: one complete mode (Splash Battle, 3 teams of 4, you plus 11 bots, 4 minutes), three classes, four balloon sizes, one arena.
+Milestone **M002 - Total Soakdown**: Splash Battle, Water Fight, Free-for-All and King of the Splash, against bots, in Backyard Blitz, Neighborhood Park and Summer Camp. Three classes, four balloon sizes, five water guns.
+
+![Neighborhood Park](docs/media/m002/arena_park.jpg)
+![Summer Camp](docs/media/m002/arena_camp.jpg)
 
 ## Play
 
-Windows x64: unzip the package from `Builds/` and start `Splash Clash.exe`. Builds are not in git; see `docs/MILESTONES.md` for the delivered one.
+Windows x64: download the zip from the [latest release](https://github.com/crosenlund79/SplashClash/releases), unpack it and start `Splash Clash.exe`. Windows may warn that the program is unsigned: choose More info, then Run anyway.
 
 | Input | Action |
 | --- | --- |
@@ -18,7 +21,10 @@ Windows x64: unzip the package from `Builds/` and start `Splash Clash.exe`. Buil
 | Space / Shift | Jump / sprint |
 | E | Hold at the sprinkler to claim it. Refilling is automatic at taps, in the pool and at your base |
 | Q | Special ability |
-| 1-4, wheel | Balloon size |
+| 1-4, wheel | Balloon size (Bomber); other classes: 1 and 2, or the wheel, switch equipment |
+| F or 5 | Swap to the water gun and back |
+| R | Reload the water gun from the tank |
+| Tab | Scoreboard |
 | Esc / F1 / F9 | Pause / developer menu / performance overlay |
 
 **Impact Lab** on the main menu is a sandbox with three targets and no clock. F1 opens its test bench.

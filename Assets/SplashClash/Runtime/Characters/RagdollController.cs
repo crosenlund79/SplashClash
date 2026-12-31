@@ -56,7 +56,7 @@ namespace SplashClash
                 rb.angularVelocity = axis * cfg.spin * Mathf.Lerp(0.4f, 1f, power);
             }
             if (hitBody && !tripped) hitBody.linearVelocity += shove * 0.7f;
-            _rig.SetFace(true);
+            _rig.SetFace(CharacterRig.Face.Dizzy);
         }
 
         /// <summary>Extra hits while down: juggles the body a little without extending the time on the ground.</summary>
@@ -105,7 +105,7 @@ namespace SplashClash
             _rig.Bones[0].SetPositionAndRotation(pos, rot);
             anim.BlendFromCurrent(blend);
             _p.Motor.Controller.enabled = true;
-            _rig.SetFace(false);
+            _rig.SetFace(CharacterRig.Face.Normal);
         }
 
         /// <summary>Stops simulating without choosing a standing position (respawn, class change).</summary>

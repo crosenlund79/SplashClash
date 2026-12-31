@@ -1,4 +1,4 @@
-"""Synthesises every placeholder sound of Splash Clash. Original, no samples. Usage: python Tools/generate_sfx.py
+"""Synthesises every placeholder sound of Splash Clash. Original, no samples. Usage: python Tools/generate_sfx.py [--m002 for the second set only]
 Replace any Resources/Audio/Sfx/<Name>_<n>.wav by hand (for example with ElevenLabs output); the game picks files by name."""
 import os, sys, wave
 import numpy as np
@@ -112,4 +112,55 @@ def main():
         for i in range(rng.integers(2, 5)): b = sweep(0.08, f, f * rng.uniform(0.75, 1.3)) * np.sin(np.pi * t(0.08) / 0.08) * 0.05; k = int((o + i * 0.13) * SR); y[k:k + len(b)] += b
     n = SR // 2; y[:n] = y[:n] * np.linspace(0, 1, n) + y[-n:] * np.linspace(1, 0, n); y = y[:-n]
     save("Ambience", 0, np.concatenate([y, np.zeros(1)]), 0.3)
-if __name__ == "__main__": main()
+def loop(y):
+    """Cross-fades the end into the start, so ambience repeats without a seam."""
+    n = SR // 2; y[:n] = y[:n] * np.linspace(0, 1, n) + y[-n:] * np.linspace(1, 0, n); return y[:-n]
+def chirps(y, d, count, lo, hi, vol, notes=(2, 5)):
+    for _ in range(count):
+        f = rng.uniform(lo, hi); o = rng.uniform(0.5, d - 1.4)
+        for i in range(rng.integers(*notes)): b = sweep(0.08, f, f * rng.uniform(0.75, 1.3)) * np.sin(np.pi * t(0.08) / 0.08) * vol; k = int((o + i * 0.13) * SR); y[k:k + len(b)] += b
+    return y
+
+def soakdown():
+    """M002 set. Own random stream: adding sounds here never changes the older files."""
+    global rng
+    rng = np.random.default_rng(204)
+    N = lambda n, k, f, p=0.85: [save(n, i, f(), p) for i in range(k)]
+    # Every water gun has its own voice: squeak, chatter, hose, whip, bucket.
+    N("GunPistol", 4, lambda: mix((0, sweep(0.05, rng.uniform(900, 1100), 1900) * env(0.05, 0.003, 45) * 0.35), (0.004, splash(0.11, 1800, 8000, 0.006, 30))), 0.5)
+    N("GunRapid", 5, lambda: mix((0, thump(0.045, rng.uniform(330, 390), 190, 60) * 0.8), (0, splash(0.075, 1200, 6500, 0.003, 42))), 0.45)
+    N("GunRifle", 5, lambda: mix((0, band(noise(0.19), 500, 4200) * np.sin(np.pi * t(0.19) / 0.19) ** 1.1), (0, thump(0.07, 170, 110, 28) * 0.4), (0.03, drops(0.14, 4, 600, 1500))), 0.45)
+    N("GunLong", 3, lambda: mix((0, pop(1500, 0.04)), (0, sweep(0.3, 2600, 480, 0.6) * env(0.3, 0.002, 14) * 0.35), (0, splash(0.42, 900, 9000, 0.004, 11)), (0, thump(0.16, 230, 70, 20))), 0.85)
+    N("GunDrench", 3, lambda: mix((0, thump(0.3, 150, 48, 11) * 1.7), (0, splash(0.5, 220, 3600, 0.022, 8) * 1.3), (0.1, drops(0.5, 26, 400, 1700))), 0.95)
+    N("PumpUp", 2, lambda: mix(*[(i * 0.15, mix((0, whoosh(0.13, 500 + 180 * i, 2400 + 500 * i)), (0.09, thump(0.04, 300 + 60 * i, 200, 60) * 0.6))) for i in range(5)]), 0.5)
+    N("Reload", 2, lambda: mix((0, thump(0.05, 420, 260, 60)), *[(0.1 + i * 0.17, mix((0, whoosh(0.12, 400, 2600) * 0.9), (0.08, sweep(0.07, 420 + 90 * i, 760 + 120 * i) * env(0.07, 0.006, 32) * 0.7))) for i in range(3)]), 0.55)
+    N("ReloadDone", 1, lambda: mix((0, thump(0.05, 520, 320, 55)), (0.05, marimba(880, 0.2) * 0.6)), 0.5)
+    N("Swap", 3, lambda: mix((0, whoosh(0.16, 300, 2200)), (0.11, thump(0.05, rng.uniform(380, 460), 260, 60) * 0.8)), 0.5)
+    # Water on people: tick, slosh, slap, crash.
+    N("StreamHit", 6, lambda: mix((0, thump(0.04, rng.uniform(420, 560), 260, 70) * 0.6), (0, splash(0.085, 1000, 7500, 0.0015, 44)), (0.02, drops(0.09, 3, 1200, 2800))), 0.6)
+    N("SplashHit", 4, lambda: mix((0, splash(0.3, 500, 4200, 0.03, 13)), (0.05, drops(0.3, 14, 800, 2400))), 0.6)
+    N("DirectHit", 4, lambda: mix((0, pop(rng.uniform(1000, 1300), 0.05) * 1.3), (0, thump(0.16, 260, 88, 19) * 1.4), (0.004, splash(0.32, 600, 6500, 0.003, 14)), (0.07, drops(0.3, 14, 900, 2500))), 0.85)
+    N("PowerHit", 3, lambda: mix((0, pop(700, 0.06) * 1.3), (0, thump(0.5, 175, 36, 7) * 2.1), (0, marimba(rng.uniform(150, 175), 0.3) * 0.7), (0.008, splash(0.85, 260, 5200, 0.012, 5.5) * 1.5), (0.2, drops(0.85, 55, 500, 2300))), 0.97)
+    N("MarkDirect", 1, lambda: mix((0, marimba(1175, 0.16)), (0, pop(3000, 0.02) * 0.2)), 0.5)
+    N("MarkPower", 1, lambda: mix((0, marimba(880, 0.3)), (0.045, marimba(1319, 0.35)), (0.045, bell(1760, 0.4, 9) * 0.5)), 0.6)
+    N("Cloth", 5, lambda: band(noise(0.13), 700, 4200) * np.sin(np.pi * t(0.13) / 0.13) ** 2 * (1 + 0.6 * np.sin(2 * np.pi * rng.uniform(28, 44) * t(0.13))), 0.4)
+    N("ShakeOff", 2, lambda: mix(*[(i * 0.07, mix((0, splash(0.09, 900, 6000, 0.012, 30)), (0.01, drops(0.1, 5, 1200, 3000)))) for i in range(7)]), 0.6)
+    N("Drop", 5, lambda: sweep(0.07, rng.uniform(700, 1300), rng.uniform(1500, 2600)) * env(0.07, 0.003, 50), 0.4)
+    N("Cheer", 4, lambda: mix((0, yelp(rng.uniform(330, 470))), (0.17, yelp(rng.uniform(430, 560)))), 0.6)
+    N("ZoneMove", 1, lambda: mix(*[(i * 0.09, bell(f, 0.5, 8)) for i, f in enumerate([659, 880, 1109, 1319])], (0, whoosh(0.6, 500, 6000))), 0.6)
+    N("ZoneGain", 1, lambda: mix((0, marimba(659, 0.3)), (0.08, marimba(988, 0.4)), (0, whoosh(0.35, 700, 5000) * 0.5)), 0.6)
+    N("Score", 1, lambda: mix((0, marimba(784, 0.2)), (0.06, marimba(1175, 0.3))), 0.5)
+    # Park: wide breeze, more birds, distant children's swing squeak.
+    d = 16; x = t(d); y = band(noise(d), 150, 800) * 0.055 * (1 + 0.6 * np.sin(2 * np.pi * x / d * 3)); y = chirps(y, d, 20, 2900, 5200, 0.045, (2, 7))
+    for o in np.arange(1.0, d - 1.5, 2.7): b = slide(1250, 1420, 0.3, 0.02) * 0.012; k = int(o * SR); y[k:k + len(b)] += b
+    save("Ambience", 1, loop(y), 0.3)
+    # Camp: trees, crickets, lake lapping and a slow cuckoo.
+    d = 16; x = t(d); y = band(noise(d), 250, 1700) * 0.05 * (1 + 0.5 * np.sin(2 * np.pi * x / d * 2)); y += band(noise(d), 200, 700) * 0.06 * np.maximum(0, np.sin(2 * np.pi * x / d * 5)) ** 3
+    y += np.sin(2 * np.pi * 4300 * x) * 0.007 * (np.sin(2 * np.pi * 17 * x) > 0.2) * (np.sin(2 * np.pi * x / d * 8) > -0.3)
+    for o in (3.0, 4.4, 10.5, 11.9):
+        for dt, f in ((0, 740), (0.33, 587)): b = np.sin(2 * np.pi * f * t(0.26)) * np.sin(np.pi * t(0.26) / 0.26) * 0.03; k = int((o + dt) * SR); y[k:k + len(b)] += b
+    save("Ambience", 2, loop(chirps(y, d, 6, 2200, 3400, 0.03)), 0.3)
+
+if __name__ == "__main__":
+    if "--m002" not in sys.argv: main()
+    soakdown()

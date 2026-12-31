@@ -5,12 +5,12 @@ using UnityEngine.AI;
 namespace SplashClash
 {
     /// <summary>
-    /// Territory-first bot. A slow decision tick picks a goal by utility, a fast tick steers and aims. It acts only through
+    /// Bot for every mode. A slow decision tick picks a goal by utility, a fast tick steers and aims. Each bot has a character of its own. It acts only through
     /// <see cref="ParticipantCommand"/>, so it has exactly the player's equipment; difficulty changes aim, reactions and choices.
     /// </summary>
     public sealed class BotBrain : ICommandSource
     {
-        public enum Goal { Paint, Fight, Refill, Sprinkler, TakeCover }
+        public enum Goal { Paint, Fight, Refill, Sprinkler, TakeCover, Hunt, Zone }
 
         readonly Participant P;
         AiDifficulty _d;
@@ -31,7 +31,15 @@ namespace SplashClash
         // Bomber plan.
         float _charge = -1f, _holdFor; bool _headshot; Vector3 _throwAt; float _throwPause; int _size = 1;
 
-        public BotBrain(Participant p, AiDifficulty d) { P = p; _d = d; _noise = Random.value * 100f; _decide = Random.value * 0.3f; _strafeFlip = Random.value; }
+        // Character: how bold, how steady, how careful, which way it likes to go round, how fond of its water gun.
+        readonly float _bold, _shaky, _careful, _side, _gunLove;
+        float _settle, _swapHold, _flank, _flankIn = 3f, _dodgeCheck, _dodge, _burst, _rest, _wander, _wantPressure = 0.9f; Vector3 _flankTo, _dodgeDir, _zoneSpot; bool _dodgeJump; Participant _prey;
+        public string Character { get { return "bold " + _bold.ToString("0.0") + " shaky " + _shaky.ToString("0.0") + " careful " + _careful.ToString("0.0"); } }
+        bool Ground { get { return World.Match.ByGround; } }
+
+        public BotBrain(Participant p, AiDifficulty d) { P = p; _d = d;
+            _bold = Random.Range(0.7f, 1.4f); _shaky = Random.Range(0.75f, 1.35f); _careful = Mathf.Clamp(Random.Range(0.8f, 1.3f) / Mathf.Sqrt(_bold), 0.7f, 1.35f); _side = Random.value < 0.5f ? -1f : 1f; _gunLove = Random.Range(-0.15f, 0.25f);
+            _noise = Random.value * 100f; _decide = Random.value * 0.3f; _strafeFlip = Random.value; }
         public void SetDifficulty(AiDifficulty d) { _d = d; }
 
         bool Bomber { get { return P.Class.id == ClassId.Bomber; } }
@@ -50,6 +58,7 @@ namespace SplashClash
             Move(ref cmd, dt);
             Act(ref cmd, dt);
             Unstick(ref cmd, dt);
+            Dodge(ref cmd, dt);
         }
 
         // ---------------------------------------------------------------- senses
@@ -58,7 +67,7 @@ namespace SplashClash
         {
             if (Enemy != null) { if (!Enemy.CanBeHit || (Enemy.Position - P.transform.position).magnitude > _d.sightRange * 1.3f) { Enemy = null; _seen = 0f; } }
             if (_candidate != null) _seen += dt;
-            if (_candidate != null && _seen >= _d.reactionTime) Enemy = _candidate;
+            if (_candidate != null && _seen >= _d.reactionTime * Mathf.Lerp(1f, _shaky, 0.5f)) { if (Enemy != _candidate) _settle = 1f; Enemy = _candidate; }
             _perceive -= dt;
             if (_perceive > 0f) return;
             _perceive = 0.18f;
@@ -69,16 +78,18 @@ namespace SplashClash
                 Vector3 d = e.Position - P.transform.position; float dist = d.magnitude;
                 if (dist > _d.sightRange) continue;
                 bool behind = Vector3.Dot(d, P.transform.forward) < 0f && dist > 6f && e != P.LastAttacker;
-                if (behind || !World.Clear(P.Head, e.Chest)) continue;
+                if (behind || !World.Sees(P, e)) continue;
                 float s = dist - e.SoakShare * 6f - (e == P.LastAttacker ? 3f : 0f) - (e == Enemy ? 2f : 0f);
-                if (Defender) foreach (var a in World.Match.Participants) if (a.Team == P.Team && a != P && a.LastAttacker == e && a.SoakShare > 0.2f) s -= 3f;
+                foreach (var a in World.Match.Participants) if (a.Team == P.Team && a != P && a.LastAttacker == e && a.SoakShare > 0.2f && a.Pressure > 1f) s -= Defender ? 4f : 1.5f;
+                if (World.Zone != null && World.Zone.Inside(e)) s -= 3f;
                 if (s < bs) { bs = s; best = e; }
             }
             if (best != _candidate) { _candidate = best; _seen = best == Enemy ? 9f : 0f; }
             if (best == null && Enemy != null && !World.Clear(P.Head, Enemy.Chest)) { if (Random.value < 0.25f) Enemy = null; }
         }
 
-        float FightRange { get { return Bomber ? 14f : Defender ? 13f : 9.5f; } }
+        float FightRange { get { return P.Equipment.GunOut ? P.Equipment.Gun.bestTo + 1.5f : OwnRange; } }
+        float OwnRange { get { return Bomber ? 14f : Defender ? 13f : 9.5f; } }
 
         // ---------------------------------------------------------------- goals
 
@@ -90,27 +101,68 @@ namespace SplashClash
             if (water < (Bomber ? 0.14f : 0.1f)) { GoRefill(); return; }
 
             if (Current == Goal.TakeCover && _goalAge < 3.5f && P.SoakShare > 0.35f) return;
-            if (P.SoakShare > 0.68f && Enemy != null && Random.value < 0.7f && FindCover()) return;
+            bool nearlyDone = Enemy != null && Enemy.SoakShare > 0.75f && Enemy.SoakShare > P.SoakShare;
+            if (Enemy != null && !nearlyDone && (P.SoakShare * _careful > 0.68f || (P.Pressure * _careful > 26f && P.SoakShare > 0.35f)) && Random.value < 0.75f && FindCover()) return;
+            // Quiet moment: fill up before the tank is empty.
+            if (Enemy == null && water < 0.32f && P.Pressure < 1f && Random.value < 0.35f) { GoRefill(); return; }
 
             var sp = arena.Sprinkler;
-            if (Current == Goal.Sprinkler && _goalAge < 7f && sp.Cooldown <= 0f && sp.Owner != P.Team) return;
-            if (sp.Cooldown <= 0f && sp.Owner != P.Team && Planar(sp.transform.position) < 15f && Random.value < 0.4f && !AllyHas(Goal.Sprinkler))
+            if (Current == Goal.Sprinkler && _goalAge < 7f && sp != null && sp.Cooldown <= 0f && sp.Owner != P.Team) return;
+            if (sp != null && Ground && sp.Cooldown <= 0f && sp.Owner != P.Team && Planar(sp.transform.position) < 15f && Random.value < 0.4f && !AllyHas(Goal.Sprinkler))
             {
                 Set(Goal.Sprinkler, sp.transform.position + (P.transform.position - sp.transform.position).normalized * 1.6f, "sprinkler");
                 return;
             }
 
+            if (World.Zone != null && ZoneGoal()) return;
+
             if (Enemy != null)
             {
                 float dist = Planar(Enemy.Position);
                 bool threatened = P.LastAttacker == Enemy && P.SoakShare > 0.12f;
-                float want = _d.aggression * (Defender ? 1.35f : Bomber ? 1.1f : 0.75f) + (threatened ? 0.35f : 0f) + Enemy.SoakShare * 0.35f - Mathf.Max(0f, dist - FightRange) * 0.12f;
+                float want = _d.aggression * _bold * (Ground ? 1f : 2f) * (Defender ? 1.35f : Bomber ? 1.1f : 0.75f) + (threatened ? 0.35f : 0f) + Enemy.SoakShare * 0.35f - Mathf.Max(0f, dist - FightRange) * 0.12f;
                 if (Current == Goal.Fight ? want > 0.3f : Random.value < want) { Set(Goal.Fight, Enemy.Position, "fight " + Enemy.DisplayName); return; }
             }
 
+            if (Hunting()) return;
             bool arrived = !_hasTile || Planar(_tile.position) < 1.6f || Gain(_tile) < 0.25f;
             if (Current == Goal.Paint && !arrived && _goalAge < 9f) return;
             PickTile();
+        }
+
+        /// <summary>King of the Splash: most stand in the ring, one per team prowls around it.</summary>
+        bool ZoneGoal()
+        {
+            var z = World.Zone; bool inside = z.Inside(P);
+            if (World.Match.Setup.perTeam > 2 && P.Id % World.Match.Setup.perTeam == 2 && (Enemy != null || z.Holder == P.Team) && Planar(z.Center) < 16f) return false;
+            // The quick ones leave early for the next ring.
+            bool ahead = z.TimeLeft < SplashZone.Notice * 0.8f && (P.Id & 1) == 0; Vector3 c = ahead ? z.Next : z.Center;
+            if (Current != Goal.Zone || _wander <= 0f || (_zoneSpot - c).magnitude > z.Radius + 0.5f)
+            {
+                _wander = Random.Range(1.4f, 3.4f); Vector2 o = Random.insideUnitCircle * z.Radius * 0.72f; _zoneSpot = c + new Vector3(o.x, 0f, o.y);
+            }
+            Set(Goal.Zone, _zoneSpot, inside ? "hold ring" : "to the ring"); return true;
+        }
+
+        /// <summary>Goes after somebody: always in the fighting modes, in Splash Battle only when they are nearly soaked.</summary>
+        bool Hunting()
+        {
+            Participant best = null; float bs = Ground ? 0.55f - 0.15f * (_bold - 1f) : float.MinValue;
+            foreach (var e in World.Match.Participants)
+            {
+                if (e.Team == P.Team || !e.CanBeHit) continue;
+                float d = Planar(e.Position), s;
+                if (Ground) { if (d > 15f || P.SoakShare > 0.5f) continue; s = e.SoakShare * _bold - d * 0.025f; }
+                else s = -d + e.SoakShare * 9f + (e == _prey ? 3f : 0f);
+                foreach (var a in World.Match.Participants) if (a != P && a.Team == P.Team) { var b = a.Source as BotBrain; if (b != null && b.Current == Goal.Hunt && b._prey == e) s -= Ground ? 0.4f : 6f; }
+                if (s > bs) { bs = s; best = e; }
+            }
+            if (best == null) return false;
+            _prey = best;
+            // Come from the side instead of straight down the lane.
+            Vector3 to = P.transform.position - best.Position; to.y = 0f; float dist = to.magnitude; Vector3 at = best.Position;
+            if (dist > 9f) at += Quaternion.Euler(0f, 62f * _side, 0f) * to / dist * Mathf.Min(8f, dist * 0.5f);
+            Set(Goal.Hunt, at, "hunt " + best.DisplayName); return true;
         }
 
         void Set(Goal g, Vector3 to, string note)
@@ -128,27 +180,28 @@ namespace SplashClash
 
         void GoRefill()
         {
-            Vector3 best = World.Arena.SpawnCenters[P.Team]; float bd = Planar(best) + 3f;
+            Vector3 best; float bd = World.Arena.Home(P.Team, out best) ? Planar(best) + 3f : 99f;
             foreach (var s in World.Arena.Stations)
             {
-                float d = Planar(s.transform.position) + (s.Contested ? 8f : 0f);
+                float d = Planar(s.transform.position) + (s.Contested ? 5f * _careful : 0f);
+                foreach (var e in World.Match.Participants) if (e.Team != P.Team && e.CanBeHit && (e.Position - s.transform.position).sqrMagnitude < 25f) d += 5f * _careful;
                 if (d < bd) { bd = d; best = s.transform.position + (P.transform.position - s.transform.position).normalized * 1.4f; }
             }
-            if (Planar(Vector3.zero) < 7f && bd > 11f) best = new Vector3(P.transform.position.x, 0f, P.transform.position.z).normalized * 3f;
+            if (World.Arena.PoolRadius > 0f && Planar(Vector3.zero) < 7f && bd > 11f) best = new Vector3(P.transform.position.x, 0f, P.transform.position.z).normalized * 3f;
             Set(Goal.Refill, best, "refill");
         }
 
         bool FindCover()
         {
-            var tiles = World.Arena.Tiles;
+            var spots = World.Arena.CoverSpots; if (spots.Count == 0) return false;
             float best = float.MaxValue; Vector3 at = Vector3.zero;
             for (int i = 0; i < 24; i++)
             {
-                var t = tiles[Random.Range(0, tiles.Count)];
-                float d = Planar(t.position);
-                if (d > 13f || d < 1f || World.Clear(t.position + Vector3.up * 1.1f, Enemy.Chest)) continue;
-                float s = d - Vector3.Distance(t.position, Enemy.Position) * 0.3f;
-                if (s < best) { best = s; at = t.position; }
+                Vector3 t = spots[Random.Range(0, spots.Count)];
+                float d = Planar(t);
+                if (d > 13f || d < 1f || World.Clear(t + Vector3.up * 1.1f, Enemy.Chest, Layers.SightMask)) continue;
+                float s = d - Vector3.Distance(t, Enemy.Position) * 0.3f;
+                if (s < best) { best = s; at = t; }
             }
             if (best == float.MaxValue) return false;
             Set(Goal.TakeCover, at, "take cover");
@@ -210,9 +263,19 @@ namespace SplashClash
             bool strafing = false;
             if (Current == Goal.Fight && Enemy != null)
             {
-                float pref = Bomber ? 9.5f : Defender ? 7f : 6f, dist = Planar(Enemy.Position);
+                var gun = P.Equipment.Gun; float pref = P.Equipment.GunOut ? Mathf.Lerp(gun.bestFrom, gun.bestTo, 0.5f) : Bomber ? 9.5f : Defender ? 7f : 6f, dist = Planar(Enemy.Position);
                 bool sight = World.Clear(P.Head, Enemy.Chest);
-                if (sight && dist < pref + 2.5f)
+                // Now and then break off and come back from another angle.
+                _flankIn -= dt; _flank -= dt;
+                if (_flankIn <= 0f)
+                {
+                    _flankIn = Random.Range(3.5f, 8f) / _bold; if (Random.value < 0.3f) _strafe = -_strafe;
+                    Vector3 away = P.transform.position - Enemy.Position; away.y = 0f; NavMeshHit spot;
+                    if (NavMesh.SamplePosition(Enemy.Position + Quaternion.Euler(0f, Random.Range(60f, 115f) * _side, 0f) * away.normalized * pref, out spot, 2f, NavMesh.AllAreas)) { _flank = 2.2f; _flankTo = spot.position; _repath = 0f; } else _flank = 0f;
+                    if (Random.value < 0.35f) _flankIn *= 0.5f;
+                }
+                if (_flank > 0f && Planar(_flankTo) > 1.2f) dest = _flankTo;
+                else if (sight && dist < pref + 2.5f)
                 {
                     _strafeFlip -= dt;
                     if (_strafeFlip <= 0f) { _strafeFlip = Random.Range(0.7f, 1.9f); _strafe = -_strafe; }
@@ -236,7 +299,9 @@ namespace SplashClash
                     dir = c.normalized; break;
                 }
                 // Finish a refill or a hold instead of jittering on the spot.
-                if (dir == Vector3.zero && Current == Goal.Paint) _decide = Mathf.Min(_decide, 0.05f);
+                _wander -= dt;
+                if (dir == Vector3.zero && Current == Goal.Zone && _wander > 0.6f) _wander = 0.6f;
+                if (dir == Vector3.zero && (Current == Goal.Paint || Current == Goal.Hunt)) _decide = Mathf.Min(_decide, 0.05f);
                 if (dir == Vector3.zero && Current == Goal.Refill && !P.Refilling && P.WaterShare < 0.8f && _goalAge > 2f) _decide = 0f;
             }
             // Side-step teammates and loose crowding.
@@ -248,8 +313,8 @@ namespace SplashClash
             }
             cmd.move = Vector3.ClampMagnitude(dir, 1f);
             float remaining = Planar(dest);
-            cmd.sprint = !strafing && remaining > 7f && (Current != Goal.Paint || P.WaterShare < 0.2f || Bomber);
-            if (Current == Goal.Sprinkler && World.Arena.Sprinkler.CanUse(P)) { cmd.interact = true; if (remaining < 1f) cmd.move = Vector3.zero; }
+            cmd.sprint = !strafing && remaining > 7f && (Current != Goal.Paint || !Ground || P.WaterShare < 0.2f || Bomber);
+            if (Current == Goal.Sprinkler && World.Arena.Sprinkler != null && World.Arena.Sprinkler.CanUse(P)) { cmd.interact = true; if (remaining < 1f) cmd.move = Vector3.zero; }
             cmd.interact |= Current == Goal.Refill;
         }
 
@@ -269,19 +334,86 @@ namespace SplashClash
             if (StuckCount >= 2) { _hasTile = false; Current = Goal.Paint; _decide = 0f; }
         }
 
+        /// <summary>Gets out from under a balloon, if it was noticed in time.</summary>
+        void Dodge(ref ParticipantCommand cmd, float dt)
+        {
+            _dodge -= dt; _dodgeCheck -= dt;
+            if (_dodge > 0f) { cmd.move = _dodgeDir; cmd.sprint = true; if (_dodgeJump) { cmd.jump = true; _dodgeJump = false; } return; }
+            if (_dodgeCheck > 0f) return;
+            _dodgeCheck = 0.12f; Vector3 away; float time;
+            if (!World.Balloons.Threat(P, out away, out time)) return;
+            // One look per balloon: slow or easy bots simply miss it.
+            _dodgeCheck = 0.6f;
+            if (time < _d.reactionTime * 0.55f || Random.value > Mathf.Clamp01(1.05f - _d.reactionTime * 1.3f) * _careful) return;
+            NavMeshHit edge; if (NavMesh.Raycast(P.transform.position, P.transform.position + away * 1.5f, out edge, NavMesh.AllAreas)) away = -away;
+            _dodgeDir = away; _dodge = Mathf.Min(0.55f, time + 0.15f); _dodgeJump = Random.value < 0.3f;
+        }
+
         // ---------------------------------------------------------------- aim and fire
+
+        /// <summary>How well a distance suits a weapon: 1 inside the band, falling off outside.</summary>
+        static float Fit(float d, float from, float to) { return d < from ? 1f - (from - d) * 0.14f : d > to ? 1f - (d - to) * 0.22f : 1f; }
+
+        /// <summary>Takes whatever suits the distance. Painting is always done with the class equipment.</summary>
+        void ChooseSlot(ref ParticipantCommand cmd, bool fight, float dt)
+        {
+            var eq = P.Equipment; _swapHold -= dt;
+            if (_swapHold > 0f || eq.Swapping || eq.Reloading || _charge >= 0f || eq.Pressure > 0f) return;
+            bool gun;
+            if (!fight) { if (Ground && eq.GunOut && P.LastAttacker == null || Ground && Enemy == null) gun = false; else return; }
+            else
+            {
+                float d = Planar(Enemy.Position), own = Bomber ? Fit(d, 5.5f, 13f) : Defender ? Fit(d, 3f, 11.5f) : Fit(d, 0f, 8f), g = Fit(d, eq.Gun.bestFrom, eq.Gun.bestTo) + _gunLove + (Ground ? -0.05f : 0.08f);
+                if (eq.Ammo < 1f && P.Water < eq.Gun.shot.waterCost * 3f) g -= 1f;
+                gun = g > own + (eq.GunOut ? -0.15f : 0.15f);
+            }
+            if (gun == eq.GunOut) return;
+            cmd.slot = gun ? 1 : 0; _swapHold = Random.Range(2f, 4f);
+        }
+
+        void GunAct(ref ParticipantCommand cmd, bool fight, float dt)
+        {
+            var eq = P.Equipment; var g = eq.Gun;
+            if (!fight)
+            {
+                cmd.reload = eq.AmmoShare < 0.6f && !eq.Reloading;
+                Vector3 ahead = P.transform.position + (cmd.move.sqrMagnitude > 0.1f ? cmd.move.normalized : P.transform.forward) * 8f + Vector3.up * 1.1f;
+                cmd.aimPoint = Aim(ahead, dt, false); cmd.primary = eq.Pressure > 0f && eq.Pressure < 1f; return;
+            }
+            float dist = Planar(Enemy.Position), speed = g.mode == GunMode.Pressure ? Mathf.Lerp(g.minSpeed, g.shot.speed, Mathf.Max(eq.Pressure, 0.4f)) : g.shot.speed;
+            Vector3 want = Lead(Enemy, dist / speed, Enemy.Chest);
+            cmd.aimPoint = Aim(want, dt, true); cmd.aimHasTarget = true; float off = Vector3.Angle(_aimDir, want - Eye);
+            if (g.mode == GunMode.Pressure)
+            {
+                if (eq.Pressure <= 0f) _wantPressure = Mathf.Clamp(Random.Range(0.55f, 1.1f), 0f, 1f);
+                cmd.primary = eq.Pressure < _wantPressure || off > 6f;
+            }
+            else if (g.mode == GunMode.Scatter) cmd.primary = dist < g.bestTo + 1f && off < 16f;
+            else cmd.primary = dist < g.bestTo + 2f && off < 12f && Bursting(dt);
+            if (Defender && dist < P.Class.secondary.range * 0.7f && Random.value < dt * 3f) cmd.secondary = true;
+        }
+
+        /// <summary>People let go of the trigger now and then; easy bots more often.</summary>
+        bool Bursting(float dt)
+        {
+            if (_rest > 0f) { _rest -= dt; if (_rest <= 0f) _burst = Random.Range(0.9f, 2.4f); return false; }
+            _burst -= dt; if (_burst <= 0f) _rest = Random.Range(0.12f, 0.25f) + _d.reactionTime * 0.5f; return true;
+        }
 
         void Act(ref ParticipantCommand cmd, float dt)
         {
+            _settle = Mathf.Max(0f, _settle - dt * 0.9f);
             _throwPause -= dt; _fireHold -= dt;
-            bool fight = Enemy != null && World.Clear(P.Head, Enemy.Chest) && (Current == Goal.Fight || Planar(Enemy.Position) < 7f || P.LastAttacker == Enemy) && Planar(Enemy.Position) < FightRange + 2f;
+            bool fight = Enemy != null && World.Clear(P.Head, Enemy.Chest) && (Current == Goal.Fight || Current == Goal.Zone || Current == Goal.Hunt || Planar(Enemy.Position) < 7f || P.LastAttacker == Enemy) && Planar(Enemy.Position) < FightRange + 2f;
+            ChooseSlot(ref cmd, fight, dt);
+            if (P.Equipment.GunOut) { GunAct(ref cmd, fight, dt); return; }
             if (Bomber) { BomberAct(ref cmd, fight, dt); return; }
             Vector3 want; bool fire;
             if (fight)
             {
                 float speed = P.Class.primary.speed, dist = Planar(Enemy.Position);
                 want = Lead(Enemy, dist / speed, Enemy.Chest);
-                fire = P.Water >= P.Class.primary.waterCost && dist < FightRange + 1f;
+                fire = P.Water >= P.Class.primary.waterCost && dist < FightRange + 1f && Bursting(dt);
                 if (Defender)
                 {
                     if (dist < P.Class.secondary.range * 0.8f) cmd.secondary = true;
@@ -302,7 +434,7 @@ namespace SplashClash
                 int owner = layer >= 0 ? g.OwnerAt(want + Vector3.up * 0.2f, 4f) : -1;
                 if (owner >= 0 && owner != P.Team + 1) _fireHold = Defender ? 0.05f : 0.16f;
                 bool reserve = Current == Goal.Refill || Current == Goal.TakeCover || (Current == Goal.Sprinkler && P.WaterShare < 0.4f);
-                fire = _fireHold > 0f && !reserve;
+                fire = _fireHold > 0f && !reserve && (Ground || P.WaterShare > 0.75f);
                 if (!Defender && fire && P.WaterShare > 0.55f && P.Equipment.AbilityCooldown <= 0f && LocalGain() > 0.55f && Random.value < _d.abilityUse * dt * 2f) cmd.ability = true;
                 if (!Defender && fire && P.WaterShare > 0.6f && LocalGain() > 0.7f && Random.value < dt * 0.6f) cmd.secondary = true;
             }
@@ -321,7 +453,7 @@ namespace SplashClash
             Vector3 to = want - Eye; float dist = to.magnitude;
             _aimDir = Vector3.RotateTowards(_aimDir, to.normalized, _d.turnSpeed * Mathf.Deg2Rad * dt, 1f);
             _aimDist = Mathf.Lerp(_aimDist, dist, 1f - Mathf.Exp(-12f * dt));
-            float e = precise ? _d.aimError : 1.5f, t = Time.time * 1.3f + _noise;
+            float e = precise ? _d.aimError * _shaky * (1f + 1.2f * _settle) : 1.5f, t = Time.time * 1.3f + _noise;
             Quaternion err = Quaternion.Euler((Mathf.PerlinNoise(t, 3f) - 0.5f) * 2f * e * 0.7f, (Mathf.PerlinNoise(7f, t) - 0.5f) * 2f * e, 0f);
             return Eye + err * _aimDir * _aimDist;
         }
@@ -374,7 +506,7 @@ namespace SplashClash
             {
                 if (_throwPause <= 0f || !_hasThrowTile) FindThrowTile();
                 target = _throwAt;
-                any = _hasThrowTile && Current != Goal.Refill && Current != Goal.TakeCover;
+                any = _hasThrowTile && (Ground || P.WaterShare > 0.8f) && Current != Goal.Refill && Current != Goal.TakeCover;
                 if (any) _size = ChooseSize(Planar(target), 0, _throwGain, eq);
                 if (any && P.Equipment.AbilityCooldown <= 0f && LocalGain() > 0.6f && Random.value < _d.abilityUse * dt * 0.7f) cmd.ability = true;
             }

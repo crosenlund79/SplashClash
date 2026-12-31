@@ -28,11 +28,24 @@ Shader "SplashClash/Toy"
                 half3 n = normalize(i.n);
                 half3 col = SCPattern(i.c.rgb, i.uv.x, i.ws, n, i.uv.zw) * _Tint.rgb;
                 half gloss = i.c.a;
-                // Soaking runs down from the top in streaks.
-                half drip = saturate(_Wet * 1.7 - SCNoise(i.os.xz * 14 + i.os.y * 1.5) * 0.7);
-                col = lerp(col, _WetColor.rgb * (0.55 + 0.45 * dot(col, half3(0.3, 0.6, 0.1))), drip * 0.6);
-                gloss = max(gloss, drip * 0.9);
-                half3 lit = SCLight(col, i.ws, n, gloss, i.pos) + col * _Emission;
+                half glow = 0;
+                if (_Wet > 0.01)
+                {
+                    // Soaked cloth: dark patches spread from splotches to everywhere. The hue stays, so the team always reads.
+                    half soak = smoothstep(0.0, 0.35, _Wet * 1.45 - SCNoise(i.os.xz * 11 + i.os.y * 7) * 0.62 - 0.08);
+                    half grey = dot(col, half3(0.3, 0.59, 0.11));
+                    half3 dark = max(0, lerp(grey.xxx, col, 1.3)) * 0.5;
+                    col = lerp(col, dark, soak * 0.85);
+                    gloss = max(gloss, soak * 0.85);
+                    // Beads that sit still and streaks that run down.
+                    float2 q = float2((i.os.x + i.os.z) * 26, i.os.y * 26);
+                    half bead = smoothstep(0.80, 0.9, SCNoise(q)) * smoothstep(0.12, 0.4, _Wet);
+                    float lane = floor(q.x * 0.8); float run = frac(i.os.y * 2.6 + _Time.y * (0.45 + 0.5 * SCHash(lane.xx)) + SCHash(lane.xx + 3.1));
+                    half streak = smoothstep(0.86, 0.98, run) * step(0.62, SCHash(lane.xx + 7.7)) * smoothstep(0.45, 0.8, _Wet) * (1 - abs(n.y));
+                    glow = saturate(bead * 0.55 + streak * 0.5);
+                    gloss = max(gloss, glow);
+                }
+                half3 lit = SCLight(col, i.ws, n, gloss, i.pos) + col * _Emission + half3(0.62, 0.82, 0.95) * glow * 0.42;
                 lit = lerp(lit, _Flash.rgb, _Flash.a);
                 return half4(lit, 1);
             }

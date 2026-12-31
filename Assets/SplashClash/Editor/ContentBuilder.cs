@@ -14,6 +14,10 @@ namespace SplashClash.EditorTools
     {
         const string Config = "Assets/SplashClash/Resources/Config/";
 
+        /// <summary>Imports all game assets again. For a Library whose import results got lost (missing resources in a build).</summary>
+        [MenuItem("Splash Clash/Reimport Game Assets")]
+        public static void Reimport() { AssetDatabase.ImportAsset("Assets/SplashClash", ImportAssetOptions.ForceUpdate | ImportAssetOptions.ImportRecursive); Debug.Log("[SplashClash] Reimported game assets"); }
+
         [MenuItem("Splash Clash/Create missing content")]
         public static void Build()
         {
@@ -136,7 +140,7 @@ namespace SplashClash.EditorTools
 
         static void Player()
         {
-            PlayerSettings.companyName = "FrogBox Games"; PlayerSettings.productName = "Splash Clash"; PlayerSettings.bundleVersion = "0.1.0"; PlayerSettings.colorSpace = ColorSpace.Linear;
+            PlayerSettings.companyName = "FrogBox Games"; PlayerSettings.productName = "Splash Clash"; PlayerSettings.bundleVersion = "0.2.0"; PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultScreenWidth = 1920; PlayerSettings.defaultScreenHeight = 1080; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true;
             PlayerSettings.SplashScreen.showUnityLogo = false;
         }

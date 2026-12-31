@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace SplashClash
 {
-    public enum Pattern { Plain, Wood, Grass, Patio, Pool, Stripes, Foliage, Brick }
+    public enum Pattern { Plain, Wood, Grass, Patio, Pool, Stripes, Foliage, Brick, Dirt, Shingle }
 
     /// <summary>
     /// Collects coloured primitives into one mesh. Colour lives in the vertices (alpha = gloss) and the surface pattern in uv.x,

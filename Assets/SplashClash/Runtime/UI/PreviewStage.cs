@@ -3,7 +3,7 @@ using UnityEngine.Rendering.Universal;
 
 namespace SplashClash
 {
-    /// <summary>Three little studios far below the arena that render the class cards live.</summary>
+    /// <summary>Little studios far below the arena that render the class and water gun cards live.</summary>
     public sealed class PreviewStage : MonoBehaviour
     {
         readonly RenderTexture[] _rt = new RenderTexture[3]; readonly Camera[] _cam = new Camera[3]; readonly CharacterAnimator[] _anim = new CharacterAnimator[3]; readonly Transform[] _root = new Transform[3]; readonly CharacterRig[] _rig = new CharacterRig[3];
@@ -24,16 +24,30 @@ namespace SplashClash
                 var cam = go.AddComponent<Camera>(); cam.targetTexture = _rt[i]; cam.fieldOfView = 34f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Palette.TeamLight[i]; cam.nearClipPlane = 0.1f; cam.farClipPlane = 9f;
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = false; _cam[i] = cam;
             }
+            for (int i = 0; i < _gunRt.Length; i++)
+            {
+                _gunRt[i] = new RenderTexture(440, 220, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "Gun " + i };
+                var root = _gunRoot[i] = new GameObject("Gun " + i).transform; root.SetParent(transform, false); root.position = new Vector3(i * 12f, -75f, 0f);
+                var k = new MeshKit(); var pt = GunVisuals.Build(k, (GunId)i, Palette.Team[0], Palette.TeamDark[0], Palette.TeamLight[0]); k.Spawn("Mesh", root, MaterialLibrary.Toy);
+                foreach (var r in root.GetComponentsInChildren<Transform>()) if (r != root) r.localPosition = new Vector3(0f, 0f, -(pt.muzzle.z - 0.3f) * 0.5f);
+                var go = new GameObject("Gun camera"); go.transform.SetParent(transform, false); go.transform.position = root.position + new Vector3(0f, 0.12f, -3f); go.transform.rotation = Quaternion.Euler(2.5f, 0f, 0f);
+                var cam = go.AddComponent<Camera>(); cam.targetTexture = _gunRt[i]; cam.fieldOfView = 13.5f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.Lerp(Palette.TeamLight[0], Color.white, 0.45f); cam.nearClipPlane = 0.5f; cam.farClipPlane = 6f; cam.GetUniversalAdditionalCameraData().renderPostProcessing = false; _gunCam[i] = cam;
+            }
             _ready = true; SetActive(false);
         }
 
+        readonly RenderTexture[] _gunRt = new RenderTexture[5]; readonly Transform[] _gunRoot = new Transform[5]; readonly Camera[] _gunCam = new Camera[5]; int _gun = 1;
+        public RenderTexture GunTexture(int i) { return _gunRt[i]; }
+        public void PickGun(int i) { _gun = i; }
+
         public RenderTexture Texture(int i) { return _rt[i]; }
-        public void SetActive(bool on) { if (!_ready) return; for (int i = 0; i < 3; i++) { _cam[i].enabled = on; _root[i].gameObject.SetActive(on); } enabled = on; }
+        public void SetActive(bool on) { if (!_ready) return; for (int i = 0; i < 3; i++) { _cam[i].enabled = on; _root[i].gameObject.SetActive(on); } for (int i = 0; i < 5; i++) { _gunCam[i].enabled = on; _gunRoot[i].gameObject.SetActive(on); } enabled = on; }
         public void Pick(int i) { if (_pick != i) _hop[i] = 0.6f; _pick = i; }
 
         void LateUpdate()
         {
             float dt = Time.unscaledDeltaTime; _t += dt;
+            for (int i = 0; i < 5; i++) _gunRoot[i].rotation = Quaternion.Slerp(_gunRoot[i].rotation, Quaternion.Euler(0f, 78f + (i == _gun ? Mathf.Sin(_t * 1.6f) * 26f : 0f), i == _gun ? 5f : 0f), 1f - Mathf.Exp(-6f * dt));
             for (int i = 0; i < 3; i++)
             {
                 _hop[i] = Mathf.Max(0f, _hop[i] - dt);
@@ -44,6 +58,6 @@ namespace SplashClash
             }
         }
 
-        void OnDestroy() { foreach (var r in _rt) if (r) r.Release(); }
+        void OnDestroy() { foreach (var r in _rt) if (r) r.Release(); foreach (var r in _gunRt) if (r) r.Release(); }
     }
 }

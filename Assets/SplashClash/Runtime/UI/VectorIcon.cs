@@ -76,6 +76,17 @@ namespace SplashClash
                     p.BeginPath();
                     for (int i = 0; i < 10; i++) { float a = -Mathf.PI / 2f + i * Mathf.PI / 5f, k = i % 2 == 0 ? 1f : 0.45f; var v = c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * k; if (i == 0) p.MoveTo(v); else p.LineTo(v); }
                     p.ClosePath(); p.Fill(); break;
+                case "diamond": Poly(p, c, r, 0f, -1f, 0.72f, 0f, 0f, 1f, -0.72f, 0f); break;
+                case "triangle": Poly(p, c, r, 0f, -0.85f, 0.92f, 0.72f, -0.92f, 0.72f); break;
+                case "clover": for (int i = 0; i < 3; i++) { float a = -Mathf.PI / 2f + i * Mathf.PI * 2f / 3f; Circle(p, c + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r * 0.46f, r * 0.43f); } Line(p, c, r, 0.2f, 0f, 0.1f, 0.1f, 0.9f); break;
+                case "crown": Poly(p, c, r, -0.85f, 0.68f, -0.95f, -0.45f, -0.45f, 0.02f, 0f, -0.75f, 0.45f, 0.02f, 0.95f, -0.45f, 0.85f, 0.68f); Circle(p, c + new Vector2(0f, -0.8f) * r, r * 0.15f); Circle(p, c + new Vector2(-0.93f, -0.5f) * r, r * 0.13f); Circle(p, c + new Vector2(0.93f, -0.5f) * r, r * 0.13f); break;
+                case "gun0": Poly(p, c, r, -0.55f, -0.42f, 0.5f, -0.42f, 0.5f, -0.02f, -0.02f, 0.02f, -0.18f, 0.75f, -0.62f, 0.75f, -0.48f, 0f, -0.6f, -0.1f); Circle(p, c + new Vector2(0.68f, -0.22f) * r, r * 0.15f); break;
+                case "gun1": Poly(p, c, r, -0.95f, -0.4f, 0.35f, -0.4f, 0.35f, 0.06f, -0.4f, 0.06f, -0.5f, 0.62f, -0.82f, 0.62f, -0.72f, 0.06f, -0.95f, 0.06f); Circle(p, c + new Vector2(0.02f, 0.3f) * r, r * 0.34f); foreach (float y in new[] { -0.34f, -0.17f, 0f }) Line(p, c, r, 0.1f, 0.4f, y, 0.9f, y); break;
+                case "gun2": p.lineWidth = r * 0.46f; p.lineCap = LineCap.Round; p.BeginPath(); p.MoveTo(c + new Vector2(-0.55f, -0.42f) * r); p.LineTo(c + new Vector2(0.18f, -0.42f) * r); p.Stroke(); Poly(p, c, r, -0.98f, -0.1f, 0.5f, -0.1f, 0.5f, 0.2f, -0.35f, 0.2f, -0.46f, 0.7f, -0.76f, 0.7f, -0.66f, 0.2f, -0.98f, 0.36f); Line(p, c, r, 0.13f, 0.5f, 0.05f, 0.95f, 0.05f); break;
+                case "gun3": Poly(p, c, r, -1f, -0.08f, -0.1f, -0.12f, -0.1f, 0.12f, -0.4f, 0.14f, -0.5f, 0.6f, -0.72f, 0.6f, -0.64f, 0.16f, -1f, 0.34f); Line(p, c, r, 0.12f, -0.1f, 0f, 0.9f, 0f); Line(p, c, r, 0.16f, -0.5f, -0.36f, -0.05f, -0.36f); Circle(p, c + new Vector2(0.02f, 0.28f) * r, r * 0.22f); Circle(p, c + new Vector2(0.92f, 0f) * r, r * 0.13f); break;
+                case "gun4": Poly(p, c, r, -0.85f, -0.3f, 0.05f, -0.3f, 0.75f, -0.72f, 0.75f, 0.72f, 0.05f, 0.3f, -0.3f, 0.3f, -0.4f, 0.78f, -0.68f, 0.78f, -0.6f, 0.3f, -0.85f, 0.3f); Line(p, c, r, 0.12f, 0.88f, -0.6f, 0.88f, 0.6f); break;
+                case "clock": p.lineWidth = r * 0.2f; p.BeginPath(); p.Arc(c, r * 0.8f, 0f, 360f); p.Stroke(); Line(p, c, r, 0.18f, 0f, -0.42f, 0f, 0.05f, 0.32f, 0.22f); break;
+                case "people": foreach (float x in new[] { -0.45f, 0.45f }) { Circle(p, c + new Vector2(x, -0.36f) * r, r * 0.27f); p.BeginPath(); p.Arc(c + new Vector2(x, 0.62f) * r, r * 0.42f, 180f, 360f); p.ClosePath(); p.Fill(); } break;
                 case "balloon0": Balloon(p, c, r * 0.5f, col, 0); break;
                 case "balloon1": Balloon(p, c, r * 0.66f, col, 1); break;
                 case "balloon2": Balloon(p, c, r * 0.84f, col, 2); break;
@@ -141,12 +152,27 @@ namespace SplashClash
         }
     }
 
-    /// <summary>Crosshair, hit marker, charge ring and incoming-hit direction in one element.</summary>
+    /// <summary>
+    /// Crosshair with everything that must be read without looking away: ammo arc, reload and charge ring, incoming direction and
+    /// a hit marker with its own form per tier. Stream = dots, splash = rounded brackets, direct = cross, power = gold burst.
+    /// </summary>
     public sealed class Crosshair : VisualElement
     {
-        public float Charge, Hit, Reload; public bool Heavy, OnEnemy, InRange = true; public Color Team = Color.white;
+        public float Charge, Reload, Ammo = -1f, GunReload = -1f, Heat, Spread; public bool OnEnemy, InRange = true; public Color Team = Color.white;
         public readonly float[] From = new float[4]; public readonly float[] FromLife = new float[4]; public Color[] FromColor = new Color[4];
+        HitTier _tier; float _life, _soaked; Color _mark = Color.white;
         public Crosshair() { style.position = Position.Absolute; style.left = 0; style.right = 0; style.top = 0; style.bottom = 0; pickingMode = PickingMode.Ignore; generateVisualContent += Draw; }
+
+        public void Mark(HitTier t, float heat, bool soaked)
+        {
+            // A weaker hit never hides a stronger marker that is still on screen.
+            if (soaked) _soaked = 1f;
+            if (t < _tier && _life > 0.35f) return;
+            _tier = t; _life = 1f; Heat = heat;
+        }
+
+        public void Step(float dt) { _life = Mathf.Max(0f, _life - dt * (_tier == HitTier.Power ? 1.9f : _tier == HitTier.Light ? 5f : 3.2f)); _soaked = Mathf.Max(0f, _soaked - dt * 1.6f); if (_life <= 0f) Heat = Mathf.MoveTowards(Heat, 0f, dt * 2f); }
+
         void Draw(MeshGenerationContext ctx)
         {
             var p = ctx.painter2D; Vector2 c = contentRect.center;
@@ -154,24 +180,83 @@ namespace SplashClash
             for (int pass = 0; pass < 2; pass++)
             {
                 p.strokeColor = pass == 0 ? Palette.Ink.Alpha(0.55f) : main; p.lineWidth = pass == 0 ? 7f : 3.5f; p.lineCap = LineCap.Round;
-                float gap = 13f + Reload * 9f;
+                float gap = 13f + Reload * 9f + Spread;
                 for (int i = 0; i < 4; i++) { Vector2 d = new Vector2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); p.BeginPath(); p.MoveTo(c + d * gap); p.LineTo(c + d * (gap + 9f)); p.Stroke(); }
                 p.fillColor = pass == 0 ? Palette.Ink.Alpha(0.55f) : main; VectorIcon.Circle(p, c, pass == 0 ? 4.5f : 2.7f);
             }
+            if (Ammo >= 0f)
+            {
+                // Water left in the gun: a short arc on the right that runs down.
+                bool low = Ammo < 0.25f; Arc(p, c, 62f, -34f, 34f, 9f, Palette.Ink.Alpha(0.5f));
+                if (GunReload >= 0f) Arc(p, c, 62f, 34f - 68f * GunReload, 34f, 5.5f, Palette.Sunny);
+                else if (Ammo > 0.01f) Arc(p, c, 62f, 34f - 68f * Ammo, 34f, 5.5f, low ? Palette.Danger : Color.Lerp(Team, Color.white, 0.35f));
+            }
             if (Charge > 0f)
             {
-                p.lineCap = LineCap.Round; p.lineWidth = 11f; p.strokeColor = Palette.Ink.Alpha(0.5f); p.BeginPath(); p.Arc(c, 46f, 0f, 360f); p.Stroke();
-                p.lineWidth = 7f; p.strokeColor = Charge >= 1f ? (Mathf.Sin(Time.unscaledTime * 24f) > 0f ? Color.white : Palette.Sunny) : Color.Lerp(Team, Palette.Sunny, Charge); p.BeginPath(); p.Arc(c, 46f, -90f, -90f + 359.9f * Charge); p.Stroke();
+                Arc(p, c, 46f, 0f, 360f, 11f, Palette.Ink.Alpha(0.5f));
+                Arc(p, c, 46f, -90f, -90f + 359.9f * Charge, 7f, Charge >= 1f ? (Mathf.Sin(Time.unscaledTime * 24f) > 0f ? Color.white : Palette.Sunny) : Color.Lerp(Team, Palette.Sunny, Charge));
             }
-            if (Hit > 0f)
+            if (_life > 0f) Marker(p, c);
+            if (_soaked > 0f) { float k = 1f - _soaked; p.lineWidth = 6f * _soaked + 1f; p.strokeColor = Palette.Sunny.Alpha(_soaked); p.BeginPath(); p.Arc(c, 34f + 60f * (1f - (1f - k) * (1f - k)), 0f, 360f); p.Stroke(); }
+            for (int i = 0; i < 4; i++) if (FromLife[i] > 0f) Arc(p, c, 170f, From[i] - 90f - 16f, From[i] - 90f + 16f, 14f, FromColor[i].Alpha(Mathf.Clamp01(FromLife[i])));
+        }
+
+        void Marker(Painter2D p, Vector2 c)
+        {
+            float a = Mathf.Clamp01(_life * 2f), open = 1f - _life;
+            switch (_tier)
             {
-                float s = Heavy ? 1.55f : 1f; p.strokeColor = (Heavy ? Palette.Sunny : Color.white).Alpha(Mathf.Clamp01(Hit * 2f)); p.lineWidth = 5f * s; p.lineCap = LineCap.Round;
-                for (int i = 0; i < 4; i++) { var d = new Vector2(i < 2 ? 1 : -1, i % 2 == 0 ? 1 : -1) * 0.707f; float o = 16f + (1f - Hit) * 12f; p.BeginPath(); p.MoveTo(c + d * o * s); p.LineTo(c + d * (o + 13f) * s); p.Stroke(); }
+                case HitTier.Light:
+                    // Dots that close into a ring while the stream stays on target.
+                    p.fillColor = Color.white.Alpha(a); for (int i = 0; i < 4; i++) { float t = (45f + i * 90f) * Mathf.Deg2Rad; VectorIcon.Circle(p, c + new Vector2(Mathf.Cos(t), Mathf.Sin(t)) * (22f + open * 4f), 3f + 1.5f * Heat); }
+                    if (Heat > 0.15f) Arc(p, c, 30f, -90f, -90f + 359.9f * Heat, 3.5f, Palette.Water.Alpha(0.9f * a)); break;
+                case HitTier.Indirect:
+                    for (int i = 0; i < 4; i++) Arc(p, c, 25f + open * 8f, 45f + i * 90f - 17f, 45f + i * 90f + 17f, 4.5f, Color.white.Alpha(0.9f * a)); break;
+                case HitTier.Direct: Cross(p, c, 16f + open * 11f, 14f, 5.5f, Color.white.Alpha(a)); break;
+                default:
+                    Cross(p, c, 22f + open * 16f, 20f, 9.5f, Palette.Ink.Alpha(0.5f * a)); Cross(p, c, 22f + open * 16f, 20f, 7f, Palette.Sunny.Alpha(a));
+                    for (int i = 0; i < 4; i++) { float t = i * 90f * Mathf.Deg2Rad; var d = new Vector2(Mathf.Cos(t), Mathf.Sin(t)); p.strokeColor = Color.white.Alpha(a); p.lineWidth = 4.5f; p.lineCap = LineCap.Round; p.BeginPath(); p.MoveTo(c + d * (38f + open * 22f)); p.LineTo(c + d * (47f + open * 26f)); p.Stroke(); } break;
             }
-            for (int i = 0; i < 4; i++)
+        }
+
+        static void Cross(Painter2D p, Vector2 c, float from, float length, float width, Color col)
+        {
+            p.strokeColor = col; p.lineWidth = width; p.lineCap = LineCap.Round;
+            for (int i = 0; i < 4; i++) { var d = new Vector2(i < 2 ? 1 : -1, i % 2 == 0 ? 1 : -1) * 0.707f; p.BeginPath(); p.MoveTo(c + d * from); p.LineTo(c + d * (from + length)); p.Stroke(); }
+        }
+        static void Arc(Painter2D p, Vector2 c, float r, float a, float b, float w, Color col) { p.lineCap = LineCap.Round; p.lineWidth = w; p.strokeColor = col; p.BeginPath(); p.Arc(c, r, a, b); p.Stroke(); }
+    }
+
+    /// <summary>Water on the lens after a hit on the player: a few drops near the edge that slide down and fade.</summary>
+    public sealed class LensDrops : VisualElement
+    {
+        struct D { public Vector2 p; public float r, life, speed; }
+        readonly D[] _d = new D[22]; int _next; bool _any;
+        public LensDrops() { style.position = Position.Absolute; style.left = 0; style.right = 0; style.top = 0; style.bottom = 0; pickingMode = PickingMode.Ignore; generateVisualContent += Draw; }
+        public void Add(int n, float size)
+        {
+            for (int i = 0; i < n; i++)
             {
-                if (FromLife[i] <= 0f) continue;
-                p.strokeColor = FromColor[i].Alpha(Mathf.Clamp01(FromLife[i])); p.lineWidth = 14f; p.lineCap = LineCap.Round; p.BeginPath(); p.Arc(c, 170f, From[i] - 90f - 16f, From[i] - 90f + 16f); p.Stroke();
+                // Outer third only, so the crosshair stays clean.
+                float a = Random.value * Mathf.PI * 2f, k = Random.Range(0.33f, 0.5f);
+                _d[_next] = new D { p = new Vector2(0.5f + Mathf.Cos(a) * k, 0.5f + Mathf.Sin(a) * k), r = size * Random.Range(0.5f, 1.2f), life = Random.Range(0.8f, 1.4f), speed = Random.Range(0.02f, 0.09f) }; _next = (_next + 1) % _d.Length;
+            }
+            _any = true;
+        }
+        public void Step(float dt)
+        {
+            if (!_any) return; _any = false;
+            for (int i = 0; i < _d.Length; i++) if (_d[i].life > 0f) { _d[i].life -= dt; _d[i].p.y += _d[i].speed * dt * (1.6f - Mathf.Min(1.4f, _d[i].life)); _any = true; }
+            MarkDirtyRepaint();
+        }
+        void Draw(MeshGenerationContext ctx)
+        {
+            var p = ctx.painter2D; Rect r = contentRect;
+            for (int i = 0; i < _d.Length; i++)
+            {
+                if (_d[i].life <= 0f) continue; float a = Mathf.Clamp01(_d[i].life * 1.6f); Vector2 c = new Vector2(_d[i].p.x * r.width, _d[i].p.y * r.height);
+                p.fillColor = new Color(0.78f, 0.94f, 1f, 0.3f * a); VectorIcon.Circle(p, c, _d[i].r); p.fillColor = new Color(1f, 1f, 1f, 0.6f * a); VectorIcon.Circle(p, c + new Vector2(-0.32f, -0.34f) * _d[i].r, _d[i].r * 0.2f);
+                p.strokeColor = new Color(0.2f, 0.5f, 0.7f, 0.22f * a); p.lineWidth = 2f; p.BeginPath(); p.Arc(c, _d[i].r, 20f, 160f); p.Stroke();
             }
         }
     }

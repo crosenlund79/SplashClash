@@ -40,7 +40,7 @@ namespace SplashClash
                 if (dist > reach || !World.Clear(c + Vector3.up * 0.4f, p.Chest)) continue;
                 float fall = 1f - 0.7f * dist / reach;
                 Vector3 dir = new Vector3(d.x, 0.3f, d.z).normalized;
-                p.ReceiveHit(new HitInfo { attacker = by, point = p.Chest, velocity = dir * (Cfg.barrelReactionSpeed * fall), soak = Cfg.barrelSoak * fall, region = HitRegion.Torso, body = p.Rig.Bodies[1], directness = 1f,
+                p.ReceiveHit(new HitInfo { kind = HitKind.Splash, size = BalloonSize.XXL, attacker = by, point = p.Chest - dir * 0.28f, normal = -dir, velocity = dir * (Cfg.barrelReactionSpeed * fall), soak = Cfg.barrelSoak * fall, region = HitRegion.Torso, body = p.Rig.Bodies[1], directness = 1f,
                     mass = Cfg.barrelReactionMass, reactionModifier = 1.2f, headshotModifier = 1f, impulseModifier = 1.4f, cap = ReactionLevel.Ragdoll });
             }
             foreach (var t in World.Arena.Toys) t.AddExplosionForce(9f, c, reach + 1f, 0.8f, ForceMode.VelocityChange);

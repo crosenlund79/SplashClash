@@ -20,22 +20,23 @@ namespace SplashClash.Territory
 
     /// <summary>
     /// Scene-side owner of a <see cref="TerritoryGrid"/>. Builds it by sampling <see cref="PaintableSurface"/> colliders and mirrors
-    /// ownership into one small texture per layer (RGB = teams 0..2, A = freshness), published as global shader properties.
+    /// ownership into two small textures per layer (RGB = teams 0..2, A = freshness; then RGB = teams 3..5), published as global shader properties.
     /// Only changed cells are touched; there are no decals or per-splat objects.
     /// </summary>
     public sealed class TerritoryMap : MonoBehaviour
     {
         static readonly int IdRect = Shader.PropertyToID("_SCPaintRect");
         static readonly int[] IdTex = { Shader.PropertyToID("_SCPaintTex0"), Shader.PropertyToID("_SCPaintTex1") };
+        static readonly int[] IdTexB = { Shader.PropertyToID("_SCPaintTexB0"), Shader.PropertyToID("_SCPaintTexB1") };
 
         public TerritoryGrid Grid { get; private set; }
         public TerritorySettings Settings { get; private set; }
 
-        Texture2D[] _tex;
+        Texture2D[] _tex, _texB;
         byte[] _fresh;
         bool[] _inFresh;
         readonly List<int> _freshList = new List<int>(4096);
-        bool[] _dirty;
+        bool[] _dirty, _dirtyB;
         float _freshAccum;
 
         public void Build(Bounds area, IReadOnlyList<PaintableSurface> surfaces, LayerMask blockers, TerritorySettings settings, Func<Vector3, bool> inside = null)
@@ -73,10 +74,13 @@ namespace SplashClash.Territory
                 if (Physics.Raycast(p + Vector3.up * 0.6f, Vector3.down, 0.56f, blockers, QueryTriggerInteraction.Ignore)) continue;
                 Grid.SetPaintable(x, z, l, kv.Value);
             }
-            _tex = new Texture2D[settings.layers];
+            _tex = new Texture2D[settings.layers]; _texB = new Texture2D[settings.layers];
             for (int l = 0; l < settings.layers; l++)
+            {
                 _tex[l] = new Texture2D(w, d, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "Territory" + l };
-            _dirty = new bool[settings.layers];
+                _texB[l] = new Texture2D(w, d, TextureFormat.RGBA32, false, true) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "TerritoryB" + l };
+            }
+            _dirty = new bool[settings.layers]; _dirtyB = new bool[settings.layers];
             _fresh = new byte[w * d * settings.layers];
             _inFresh = new bool[_fresh.Length];
             Shader.SetGlobalVector(IdRect, new Vector4(origin.x, origin.z, 1f / (w * settings.cellSize), 1f / (d * settings.cellSize)));
@@ -91,11 +95,16 @@ namespace SplashClash.Territory
             _freshList.Clear();
             for (int l = 0; l < _tex.Length; l++)
             {
-                NativeArray<Color32> px = _tex[l].GetRawTextureData<Color32>();
-                for (int i = 0; i < px.Length; i++) px[i] = default;
-                _tex[l].Apply(false);
-                if (l < IdTex.Length) Shader.SetGlobalTexture(IdTex[l], _tex[l]);
+                Wipe(_tex[l]); Wipe(_texB[l]);
+                if (l < IdTex.Length) { Shader.SetGlobalTexture(IdTex[l], _tex[l]); Shader.SetGlobalTexture(IdTexB[l], _texB[l]); }
             }
+        }
+
+        static void Wipe(Texture2D t)
+        {
+            NativeArray<Color32> px = t.GetRawTextureData<Color32>();
+            for (int i = 0; i < px.Length; i++) px[i] = default;
+            t.Apply(false);
         }
 
         static uint NextSeed() { return (uint)UnityEngine.Random.Range(1, int.MaxValue); }
@@ -172,7 +181,7 @@ namespace SplashClash.Territory
                     _freshList.RemoveAt(_freshList.Count - 1);
                 }
             }
-            for (int l = 0; l < _tex.Length; l++) if (_dirty[l]) { _tex[l].Apply(false); _dirty[l] = false; }
+            for (int l = 0; l < _tex.Length; l++) { if (_dirty[l]) { _tex[l].Apply(false); _dirty[l] = false; } if (_dirtyB[l]) { _texB[l].Apply(false); _dirtyB[l] = false; } }
         }
 
         void Write(int i, int layerSize)
@@ -184,6 +193,11 @@ namespace SplashClash.Territory
             byte v = (byte)(170 + Grid.Hold[i] / 3);
             px[i - l * layerSize] = new Color32(o == 1 ? v : (byte)0, o == 2 ? v : (byte)0, o == 3 ? v : (byte)0, _fresh[i]);
             _dirty[l] = true;
+            if (Grid.Teams <= 3) return;
+            var second = new Color32(o == 4 ? v : (byte)0, o == 5 ? v : (byte)0, o == 6 ? v : (byte)0, 0);
+            NativeArray<Color32> pb = _texB[l].GetRawTextureData<Color32>();
+            int k = i - l * layerSize; Color32 was = pb[k];
+            if (was.r != second.r || was.g != second.g || was.b != second.b) { pb[k] = second; _dirtyB[l] = true; }
         }
 
         /// <summary>Compares every texel with the scored owner. Returns the number of mismatches.</summary>
@@ -195,11 +209,12 @@ namespace SplashClash.Territory
             {
                 Color32 c = _tex[i / layerSize].GetRawTextureData<Color32>()[i % layerSize];
                 int shown = c.r > 127 ? 1 : c.g > 127 ? 2 : c.b > 127 ? 3 : 0;
+                if (shown == 0) { Color32 e = _texB[i / layerSize].GetRawTextureData<Color32>()[i % layerSize]; shown = e.r > 127 ? 4 : e.g > 127 ? 5 : e.b > 127 ? 6 : 0; }
                 if (shown != Grid.Owner[i]) bad++;
             }
             return bad;
         }
 
-        void OnDestroy() { if (_tex != null) foreach (var t in _tex) if (t) Destroy(t); }
+        void OnDestroy() { if (_tex != null) { foreach (var t in _tex) if (t) Destroy(t); foreach (var t in _texB) if (t) Destroy(t); } }
     }
 }

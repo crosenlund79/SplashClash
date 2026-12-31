@@ -21,7 +21,7 @@ namespace SplashClash
             if (!s_paint0)
             {
                 s_paint0 = Make("PaintSurface"); s_paint1 = Make("PaintSurface"); s_paint1.SetFloat("_PaintLayer", 1f);
-                for (int i = 0; i < 3; i++) Shader.SetGlobalVector("_SCTeam" + i, Palette.Team[i].linear);
+                for (int i = 0; i < Teams.Max; i++) Shader.SetGlobalVector("_SCTeam" + i, Palette.Team[i].linear);
             }
             return layer == 0 ? s_paint0 : s_paint1;
         }

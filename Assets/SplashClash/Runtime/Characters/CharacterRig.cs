@@ -19,8 +19,16 @@ namespace SplashClash
         /// <summary>Aims with the look pitch; carries the weapon.</summary>
         public Transform AimPivot, Muzzle, Weapon;
         public Transform GripR, GripL;
-        public Material Skin;
-        GameObject _eyes, _dizzy;
+        /// <summary>Torso material. Head, arms and legs have their own so a hit darkens the part it struck.</summary>
+        public Material Skin { get { return Skins[(int)HitRegion.Torso]; } }
+        public readonly Material[] Skins = new Material[4];
+        public enum Face { Normal, Dizzy, Shock, Happy }
+        readonly GameObject[] _faces = new GameObject[4];
+        /// <summary>Water gun carried next to the class equipment.</summary>
+        public Transform Gun { get; private set; }
+        public GunVisuals.Points GunPoints { get; private set; }
+        public bool GunShown { get; private set; }
+        Transform _gunMuzzle, _gunR, _gunL, _gauge, _ownWeapon, _ownMuzzle, _ownR, _ownL;
         readonly List<Renderer> _renderers = new List<Renderer>();
         float _bulk;
         readonly Vector3[] _offsets = new Vector3[BoneCount];
@@ -38,8 +46,7 @@ namespace SplashClash
 
         void Build(Participant owner, ClassId cls, int team, int look)
         {
-            Skin = MaterialLibrary.NewToy();
-            Skin.SetColor("_WetColor", Color.white);
+            for (int i = 0; i < Skins.Length; i++) Skins[i] = MaterialLibrary.NewToy();
             Color c = Palette.Team[team], dark = Palette.TeamDark[team], light = Palette.TeamLight[team], skin = Palette.Skin(look);
             _bulk = cls == ClassId.Defender ? 1.22f : cls == ClassId.Sprayer ? 0.94f : 1f;
             float sh = 0.235f * _bulk;
@@ -106,7 +113,7 @@ namespace SplashClash
             BuildHead(head, cls, team, look, skin, c, dark, light);
             BuildWeapon(chest, cls, c, dark, light);
             BuildPhysics(owner);
-            SetFace(false);
+            SetFace(Face.Normal);
         }
 
         void BuildHead(Transform head, ClassId cls, int team, int look, Color skin, Color c, Color dark, Color light)
@@ -161,8 +168,18 @@ namespace SplashClash
                 foreach (float r in new[] { -45f, 45f }) dizzy.Box(new Vector3(x, 0.215f, 0.238f), new Vector3(0.024f, 0.1f, 0.015f), Palette.Ink, 0.006f, 0.5f, Pattern.Plain, Quaternion.Euler(0f, 0f, r));
             }
             dizzy.Ball(new Vector3(0f, 0.07f, 0.21f), new Vector3(0.1f, 0.09f, 0.05f), Palette.Ink, 0.2f, Pattern.Plain, null, 10);
-            _eyes = Mesh(head, eyes, "Eyes");
-            _dizzy = Mesh(head, dizzy, "Dizzy eyes");
+            var shock = new MeshKit();
+            var happy = new MeshKit();
+            foreach (float x in new[] { -0.095f, 0.095f })
+            {
+                shock.Ball(new Vector3(x, 0.225f, 0.195f), new Vector3(0.14f, 0.175f, 0.08f), Palette.White, 0.85f, Pattern.Plain, null, 14);
+                shock.Ball(new Vector3(x * 0.95f, 0.225f, 0.232f), new Vector3(0.038f, 0.05f, 0.02f), Palette.Ink, 0.9f, Pattern.Plain, null, 10);
+                shock.Box(new Vector3(x, 0.335f, 0.205f), new Vector3(0.09f, 0.022f, 0.02f), Palette.Ink, 0.008f, 0.3f, Pattern.Plain, Quaternion.Euler(0f, 0f, x > 0f ? -14f : 14f));
+                happy.Torus(new Vector3(x, 0.2f, 0.232f), 0.045f, 0.014f, Palette.Ink, 0.5f, Pattern.Plain, Quaternion.Euler(-82f, 0f, 0f), 15f, 165f, 10);
+            }
+            shock.Ball(new Vector3(0f, 0.07f, 0.212f), new Vector3(0.1f, 0.12f, 0.05f), Palette.Ink, 0.2f, Pattern.Plain, null, 12);
+            happy.Ball(new Vector3(0f, 0.085f, 0.212f), new Vector3(0.17f, 0.095f, 0.05f), Palette.Ink, 0.2f, Pattern.Plain, null, 12).Ball(new Vector3(0f, 0.062f, 0.226f), new Vector3(0.1f, 0.045f, 0.035f), Palette.Coral, 0.5f, Pattern.Plain, null, 10);
+            _faces[0] = Mesh(head, eyes, "Eyes"); _faces[1] = Mesh(head, dizzy, "Dizzy eyes"); _faces[2] = Mesh(head, shock, "Shocked face"); _faces[3] = Mesh(head, happy, "Happy face");
         }
 
         public static Vector2[] Dome(float r, float h)
@@ -174,7 +191,42 @@ namespace SplashClash
             return p;
         }
 
-        /// <summary>Raised team symbol: drop, sun or star.</summary>
+        /// <summary>Builds the carried water gun and leaves it hidden until it is drawn.</summary>
+        public void SetGun(GunId id, int team)
+        {
+            Gun = new GameObject("Water gun").transform; Gun.SetParent(AimPivot, false);
+            var k = new MeshKit();
+            var p = GunVisuals.Build(k, id, Palette.Team[team], Palette.TeamDark[team], Palette.TeamLight[team]);
+            GunPoints = p; Gun.localPosition = p.rest;
+            Mesh(Gun, k, "Gun mesh");
+            Mesh(Gun, new MeshKit().Capsule(p.gaugeFrom, p.gaugeTo, 0.017f, 0.017f, Palette.Ink, 0.4f, Pattern.Plain, 8), "Gauge slot");
+            _gauge = new GameObject("Gauge").transform; _gauge.SetParent(Gun, false); _gauge.localPosition = p.gaugeFrom;
+            Mesh(_gauge, new MeshKit().Capsule(new Vector3(0.007f, 0f, 0f), new Vector3(0.007f, 0f, (p.gaugeTo - p.gaugeFrom).z), 0.015f, 0.015f, Palette.Water, 1f, Pattern.Plain, 8), "Gauge water");
+            _gunMuzzle = Point("Gun muzzle", p.muzzle); _gunR = Point("Gun grip R", p.right); _gunL = Point("Gun grip L", p.left);
+            _ownWeapon = Weapon; _ownMuzzle = Muzzle; _ownR = GripR; _ownL = GripL;
+            Gun.gameObject.SetActive(false);
+        }
+
+        Transform Point(string name, Vector3 at) { var t = new GameObject(name).transform; t.SetParent(Gun, false); t.localPosition = at; return t; }
+
+        /// <summary>Swaps what the hands hold; muzzle and grips follow.</summary>
+        public void ShowGun(bool on)
+        {
+            if (Gun == null || on == GunShown) return;
+            GunShown = on;
+            Gun.gameObject.SetActive(on); _ownWeapon.gameObject.SetActive(!on);
+            Weapon = on ? Gun : _ownWeapon; Muzzle = on ? _gunMuzzle : _ownMuzzle; GripR = on ? _gunR : _ownR; GripL = on ? _gunL : _ownL;
+        }
+
+        /// <summary>Water level in the sight glass, and how far the pump hand has pulled back.</summary>
+        public void GunState(float fill, float pump)
+        {
+            if (Gun == null) return;
+            _gauge.localScale = new Vector3(1f, 1f, Mathf.Max(0.02f, fill));
+            _gunL.localPosition = GunPoints.left - new Vector3(0f, 0f, GunPoints.pump * pump);
+        }
+
+        /// <summary>Raised side symbol: drop, sun, star, diamond, triangle or clover.</summary>
         public static void Symbol(MeshKit k, Vector3 at, int team, Color col, float r)
         {
             if (team == 0)
@@ -186,6 +238,13 @@ namespace SplashClash
             {
                 k.Ball(at, new Vector3(r * 1.1f, r * 1.1f, 0.02f), col, 0.3f, Pattern.Plain, null, 14);
                 for (int i = 0; i < 8; i++) { var q = Quaternion.Euler(0f, 0f, i * 45f); k.Box(at + q * new Vector3(0f, r * 0.92f, 0f), new Vector3(r * 0.22f, r * 0.4f, 0.016f), col, 0.004f, 0.3f, Pattern.Plain, q); }
+            }
+            else if (team == 3) k.Prism(at, new[] { new Vector2(0f, -r * 1.15f), new Vector2(r * 0.8f, 0f), new Vector2(0f, r * 1.15f), new Vector2(-r * 0.8f, 0f) }, 0.018f, col);
+            else if (team == 4) k.Prism(at, new[] { new Vector2(-r * 0.95f, -r * 0.7f), new Vector2(r * 0.95f, -r * 0.7f), new Vector2(0f, r * 1.05f) }, 0.018f, col);
+            else if (team == 5)
+            {
+                for (int i = 0; i < 3; i++) k.Ball(at + Quaternion.Euler(0f, 0f, i * 120f) * new Vector3(0f, r * 0.52f, 0f), new Vector3(r * 0.95f, r * 0.95f, 0.02f), col, 0.3f, Pattern.Plain, null, 12);
+                k.Box(at + new Vector3(0f, -r * 0.75f, 0f), new Vector3(r * 0.2f, r * 0.8f, 0.016f), col, 0.004f);
             }
             else
                 for (int i = 0; i < 5; i++)
@@ -253,9 +312,16 @@ namespace SplashClash
 
         GameObject Mesh(Transform bone, MeshKit k, string name = "Mesh")
         {
-            var go = k.Spawn(name, bone, Skin);
+            var go = k.Spawn(name, bone, SkinFor(bone));
             _renderers.Add(go.GetComponent<Renderer>());
             return go;
+        }
+
+        Material SkinFor(Transform bone)
+        {
+            HitRegion r = HitRegion.Torso;
+            for (int i = 0; i < BoneCount; i++) if (Bones[i] == bone) r = i == (int)Bone.Head ? HitRegion.Head : i >= (int)Bone.UpperLegL ? HitRegion.Legs : i >= (int)Bone.UpperArmL ? HitRegion.Arms : HitRegion.Torso;
+            return Skins[(int)r];
         }
 
         void BuildPhysics(Participant owner)
@@ -313,7 +379,8 @@ namespace SplashClash
         /// <summary>Restores bone offsets after simulation let joints drift.</summary>
         public void ResetLimbOffsets() { for (int i = 1; i < BoneCount; i++) Bones[i].localPosition = _offsets[i]; }
 
-        public void SetFace(bool dizzy) { _eyes.SetActive(!dizzy); _dizzy.SetActive(dizzy); }
+        public Face CurrentFace { get; private set; }
+        public void SetFace(Face f) { CurrentFace = f; for (int i = 0; i < 4; i++) if (_faces[i].activeSelf != (i == (int)f)) _faces[i].SetActive(i == (int)f); }
 
         public void SetVisible(bool on)
         {
@@ -323,7 +390,7 @@ namespace SplashClash
 
         void OnDestroy()
         {
-            if (Skin) Destroy(Skin);
+            foreach (var s in Skins) if (s) Destroy(s);
             foreach (var r in _renderers) if (r) Destroy(r.GetComponent<MeshFilter>().sharedMesh);
         }
     }

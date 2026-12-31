@@ -9,7 +9,8 @@ namespace SplashClash
     {
         Spray, WideBurst, Cannon, SlugHit, PressureBlast, Patter, HitBody, Bonk, Throw, ChargeFull, BurstSmall, BurstMedium, BurstLarge, BurstXXL,
         Boing, Trip, Yelp, Soaked, BubblePop, Respawn, Refill, Empty, Select, Step, StepWet, Jump, Land, Ability, Inflate, Deflate, Sprinkler, Barrel, Ready,
-        Countdown, Go, FinalTick, Whistle, Victory, Defeat, Click, Hover, Headshot, Ragdoll, HitMarker
+        Countdown, Go, FinalTick, Whistle, Victory, Defeat, Click, Hover, Headshot, Ragdoll, HitMarker,
+        GunPistol, GunRapid, GunRifle, GunLong, GunDrench, PumpUp, Reload, ReloadDone, Swap, StreamHit, SplashHit, DirectHit, PowerHit, MarkDirect, MarkPower, Cloth, ShakeOff, Drop, Cheer, ZoneMove, ZoneGain, Score
     }
 
     /// <summary>
@@ -25,7 +26,7 @@ namespace SplashClash
         readonly List<AudioSource> _pool = new List<AudioSource>();
         AudioSource _ui, _ambience;
         int _next;
-        static readonly Dictionary<Sfx, float> s_gap = new Dictionary<Sfx, float> { { Sfx.Patter, 0.05f }, { Sfx.Spray, 0.03f }, { Sfx.Step, 0.04f }, { Sfx.StepWet, 0.04f }, { Sfx.HitMarker, 0.07f }, { Sfx.Refill, 0.06f } };
+        static readonly Dictionary<Sfx, float> s_gap = new Dictionary<Sfx, float> { { Sfx.Patter, 0.05f }, { Sfx.Spray, 0.03f }, { Sfx.Step, 0.04f }, { Sfx.StepWet, 0.04f }, { Sfx.HitMarker, 0.07f }, { Sfx.Refill, 0.06f }, { Sfx.StreamHit, 0.045f }, { Sfx.Cloth, 0.08f }, { Sfx.Drop, 0.12f }, { Sfx.GunRapid, 0.035f }, { Sfx.GunRifle, 0.05f }, { Sfx.Cheer, 0.4f } };
 
         void Awake()
         {
@@ -48,13 +49,21 @@ namespace SplashClash
             }
             _ui = gameObject.AddComponent<AudioSource>(); _ui.spatialBlend = 0f; _ui.playOnAwake = false; _ui.ignoreListenerPause = true;
             _ambience = gameObject.AddComponent<AudioSource>(); _ambience.spatialBlend = 0f; _ambience.loop = true;
-            _ambience.clip = Resources.Load<AudioClip>("Audio/Sfx/Ambience_0");
-            if (_ambience.clip) _ambience.Play();
             Refresh(default);
             FrogBoxAudio.VolumeChanged += Refresh;
         }
 
         void Refresh(FrogBoxAudioChannel _) { if (_ambience) _ambience.volume = 0.35f * FrogBoxAudio.GetSourceScale(FrogBoxAudioChannel.Ambience); }
+        /// <summary>Every arena has its own background bed: Ambience_0, Ambience_1, Ambience_2.</summary>
+        public static void Ambience(int arena)
+        {
+            if (s_i == null) return;
+            var clip = Resources.Load<AudioClip>("Audio/Sfx/Ambience_" + arena);
+            if (clip == null) clip = Resources.Load<AudioClip>("Audio/Sfx/Ambience_0");
+            if (clip == null || clip == s_i._ambience.clip) return;
+            s_i._ambience.clip = clip; s_i._ambience.Play();
+        }
+
         void OnDestroy() { FrogBoxAudio.VolumeChanged -= Refresh; if (s_i == this) s_i = null; }
 
         static AudioClip Pick(Sfx s) { var l = s_i._clips[(int)s]; return l.Length == 0 ? null : l[UnityEngine.Random.Range(0, l.Length)]; }

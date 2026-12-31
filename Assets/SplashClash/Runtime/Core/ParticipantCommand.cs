@@ -14,11 +14,14 @@ namespace SplashClash
         public Vector3 aimPoint;
         /// <summary>False when aiming into the sky, where the point is only a direction.</summary>
         public bool aimHasTarget;
-        public bool primary, secondary, cancel, jump, sprint, interact, ability;
+        public bool primary, secondary, cancel, jump, sprint, interact, ability, reload;
         /// <summary>-1 = keep, otherwise the balloon size to select.</summary>
         public int selectSize;
 
-        public static ParticipantCommand Empty { get { return new ParticipantCommand { selectSize = -1 }; } }
+        /// <summary>-1 = keep, 0 = class equipment, 1 = water gun.</summary>
+        public int slot;
+
+        public static ParticipantCommand Empty { get { return new ParticipantCommand { selectSize = -1, slot = -1 }; } }
     }
 
     public interface ICommandSource

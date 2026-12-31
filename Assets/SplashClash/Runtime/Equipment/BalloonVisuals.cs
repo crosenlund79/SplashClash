@@ -5,11 +5,11 @@ namespace SplashClash
     /// <summary>Four different balloon models, not one model at four scales. All are built at radius 1.</summary>
     public static class BalloonVisuals
     {
-        static readonly Mesh[] s_mesh = new Mesh[12];
+        static readonly Mesh[] s_mesh = new Mesh[4 * Teams.Max];
 
         public static GameObject Create(BalloonSize size, int team, Transform parent)
         {
-            int i = (int)size * 3 + team;
+            int i = (int)size * Teams.Max + team;
             if (!s_mesh[i]) s_mesh[i] = Build(size, team);
             var go = new GameObject("Balloon " + size);
             go.transform.SetParent(parent, false);

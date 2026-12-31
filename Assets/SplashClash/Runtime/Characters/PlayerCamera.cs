@@ -17,6 +17,9 @@ namespace SplashClash
         /// <summary>What the crosshair rests on: null, an enemy, or a teammate.</summary>
         public Participant AimedAt { get; private set; }
 
+        /// <summary>Player settings: base field of view and how much hits shake the view.</summary>
+        public float Fov = 62f, ShakeScale = 1f;
+
         float _dist = 4.6f, _shake, _fov = 62f, _orbit;
         Vector3 _pivot, _pivotVel;
         static readonly RaycastHit[] s_hits = new RaycastHit[24];
@@ -56,7 +59,7 @@ namespace SplashClash
                 // Tight top shot for the results, so the final colours are the picture.
                 _orbit += dt * 3f;
                 Quaternion q = Quaternion.Euler(58f, _orbit, 0f);
-                transform.position = Vector3.Lerp(transform.position, q * Vector3.back * 47f + Vector3.up * 1f, 1f - Mathf.Exp(-3f * dt));
+                transform.position = Vector3.Lerp(transform.position, q * Vector3.back * 47f * (World.Arena.Radius / 25.6f) + Vector3.up * 1f, 1f - Mathf.Exp(-3f * dt));
                 transform.rotation = Quaternion.Slerp(transform.rotation, q, 1f - Mathf.Exp(-3f * dt));
                 Cam.fieldOfView = Mathf.Lerp(Cam.fieldOfView, 55f, dt * 3f);
             }
@@ -64,7 +67,8 @@ namespace SplashClash
             {
                 _orbit += dt * 4f;
                 Quaternion q = Quaternion.Euler(0f, _orbit, 0f);
-                transform.position = q * new Vector3(0f, 8.5f + Mathf.Sin(_orbit * 0.05f) * 1.5f, -21f);
+                float r = World.Arena.Radius / 25.6f;
+                transform.position = q * new Vector3(0f, (8.5f + Mathf.Sin(_orbit * 0.05f) * 1.5f) * (World.Arena.Id == ArenaId.BackyardBlitz ? 1f : 1.35f), -21f * r);
                 transform.rotation = Quaternion.LookRotation(q * new Vector3(-4.5f, 1.2f, 0f) - transform.position);
                 Cam.fieldOfView = 50f;
             }
@@ -76,6 +80,7 @@ namespace SplashClash
             bool rag = Target.Ragdoll.Active;
             // Horizontal follow is nearly rigid for precise aiming; ragdolls and steps are smoothed.
             float k = rag ? 7f : 30f;
+            if (Target.Equipment.GunOut && _fov < 55f) k = 40f;
             _pivot.x = Mathf.Lerp(_pivot.x, want.x, 1f - Mathf.Exp(-k * dt)); _pivot.z = Mathf.Lerp(_pivot.z, want.z, 1f - Mathf.Exp(-k * dt));
             _pivot.y = Mathf.Lerp(_pivot.y, want.y, 1f - Mathf.Exp(-(rag ? 6f : 14f) * dt));
             if ((_pivot - want).sqrMagnitude > 36f) _pivot = want;
@@ -91,13 +96,13 @@ namespace SplashClash
             Vector3 jolt = Vector3.zero; float roll = 0f;
             if (_shake > 0f)
             {
-                float s = _shake * _shake, t = Time.unscaledTime * 27f;
+                float s = _shake * _shake * ShakeScale, t = Time.unscaledTime * 27f;
                 jolt = new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f, 0f) * s * 0.55f; roll = (Mathf.PerlinNoise(t, t) - 0.5f) * s * 6f;
             }
             transform.position = shoulder + q * Vector3.back * _dist + q * jolt;
             transform.rotation = q * Quaternion.Euler(0f, 0f, roll);
             var bomber = Target.Equipment as BomberEquipment;
-            float fov = 62f + (Target.Motor.Sprinting ? 5f : 0f) - (bomber != null ? bomber.Charge * 9f : 0f);
+            float fov = Fov + (Target.Motor.Sprinting ? 5f : 0f) - (bomber != null ? bomber.Charge * 9f : 0f) - Target.Equipment.Pressure * (Target.Equipment.Gun.mode == GunMode.Pressure ? 16f : 0f);
             _fov = Mathf.Lerp(_fov, fov, 1f - Mathf.Exp(-9f * dt)); Cam.fieldOfView = _fov;
             UpdateAim(q);
         }

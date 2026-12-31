@@ -40,6 +40,7 @@ namespace SplashClash
         void Update()
         {
             _hint -= Time.unscaledDeltaTime;
+            _terr.map = World.Territory;
             if (World.ShowHitRegions) DrawRegions();
         }
 

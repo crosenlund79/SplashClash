@@ -133,7 +133,8 @@ namespace SplashClash
         public override void Animate(CharacterAnimator a, float dt)
         {
             base.Animate(a, dt);
-            if (P.CanAct && !_heldVisible && a.Celebrate <= 0f) SetHeldVisible(true);
+            if (P.CanAct && !_heldVisible && !GunOut && a.Celebrate <= 0f) SetHeldVisible(true);
+            else if (GunOut && _heldVisible) SetHeldVisible(false);
             var b = Balloon;
             if (_heldSize != Size)
             {

@@ -52,7 +52,7 @@ namespace SplashClash
                 Vector3 dir = d.sqrMagnitude > 0.01f ? d.normalized : f;
                 e.ReceiveHit(new HitInfo
                 {
-                    attacker = P, point = e.Chest, velocity = dir * (w.speed * fall), soak = w.soak * fall, region = HitRegion.Torso, body = e.Rig.Bodies[1], directness = 1f,
+                    kind = HitKind.Blast, attacker = P, point = e.Chest - dir * 0.28f, normal = -dir, velocity = dir * (w.speed * fall), soak = w.soak * fall, region = HitRegion.Torso, body = e.Rig.Bodies[1], directness = 1f,
                     mass = w.impactMass, reactionModifier = 1f, headshotModifier = 1f, impulseModifier = 1.2f, cap = (ReactionLevel)w.maxReaction, push = (dir + Vector3.up * 0.4f) * (w.knockback * fall)
                 });
             }

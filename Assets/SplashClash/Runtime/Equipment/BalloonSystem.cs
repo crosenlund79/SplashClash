@@ -23,14 +23,33 @@ namespace SplashClash
         static readonly Collider[] s_near = new Collider[48];
         public int LiveCount { get { return _live.Count; } }
 
+        /// <summary>Is an enemy balloon about to land near this participant? Gives the direction to get away and the time left.</summary>
+        public bool Threat(Participant p, out Vector3 away, out float time)
+        {
+            away = Vector3.zero; time = 99f;
+            foreach (var s in _live)
+            {
+                if (s.team == p.Team || s.age < 0.12f) continue;
+                Vector3 d = p.Position + Vector3.up * 0.8f - s.pos; float flat = new Vector2(s.vel.x, s.vel.z).magnitude, dist = new Vector2(d.x, d.z).magnitude;
+                if (dist > 14f || flat < 1f) continue;
+                float t = dist / flat; if (t > 1f || t > time) continue;
+                Vector3 land = s.pos + s.vel * t; land.y = p.Position.y; Vector3 off = p.Position - land; off.y = 0f;
+                if (off.magnitude > s.def.splashRadius + 0.5f) continue;
+                Vector3 side = Vector3.Cross(Vector3.up, new Vector3(s.vel.x, 0f, s.vel.z).normalized);
+                away = off.sqrMagnitude > 0.2f ? (off.normalized + side * Mathf.Sign(Vector3.Dot(side, off) + 0.001f)).normalized : side; time = t;
+            }
+            return time < 90f;
+        }
+
         public void Launch(Participant owner, BalloonDefinition def, Vector3 from, Vector3 velocity, float charge, float paintScale = 1f)
         {
-            int team = owner.Team, key = (int)def.size * 3 + team;
+            int team = owner.Team, key = (int)def.size * Teams.Max + team;
             Stack<GameObject> stack;
             GameObject go = _pool.TryGetValue(key, out stack) && stack.Count > 0 ? stack.Pop() : BalloonVisuals.Create(def.size, team, transform);
             go.SetActive(true);
             go.transform.position = from; go.transform.localScale = Vector3.one * def.visualRadius;
             Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+            owner.Stats.projectiles++;
             _live.Add(new Shot { go = go, def = def, owner = owner, team = team, pos = from, start = from, vel = velocity, charge = charge, paintScale = paintScale,
                 axis = flat.sqrMagnitude > 0.01f ? Vector3.Cross(Vector3.up, flat.normalized) : Vector3.right, spin = def.size == BalloonSize.XXL ? 160f : 420f });
         }
@@ -45,7 +64,7 @@ namespace SplashClash
                 if (Step(s, dt) || s.age > 6f || s.pos.y < -5f)
                 {
                     s.go.SetActive(false);
-                    int key = (int)s.def.size * 3 + s.team;
+                    int key = (int)s.def.size * Teams.Max + s.team;
                     Stack<GameObject> stack;
                     if (!_pool.TryGetValue(key, out stack)) _pool[key] = stack = new Stack<GameObject>();
                     stack.Push(s.go);
@@ -113,12 +132,12 @@ namespace SplashClash
                 float combined = def.visualRadius + (tag.region == HitRegion.Head ? 0.25f : 0.17f);
                 direct.ReceiveHit(new HitInfo
                 {
-                    attacker = s.owner, point = point, velocity = s.vel, soak = def.soakDirect, region = tag.region, body = tag.body,
+                    kind = HitKind.Balloon, size = def.size, normal = normal, attacker = s.owner, point = point, velocity = s.vel, soak = def.soakDirect, region = tag.region, body = tag.body,
                     directness = ImpactResolver.Directness(center, s.vel - direct.Velocity, col.bounds.center, combined), mass = def.mass,
                     reactionModifier = def.reactionModifier, headshotModifier = def.headshotModifier, impulseModifier = def.impactImpulse, cap = ReactionLevel.Ragdoll,
                     directBalloon = true, travelled = travelled
                 });
-                AudioManager.Play(tag.region == HitRegion.Head ? Sfx.Bonk : Sfx.HitBody, point, 0.9f, 1.25f - 0.15f * (int)def.size);
+                s.owner.Stats.projectileHits++;
             }
             float reach = def.splashRadius * 1.1f + 0.35f;
             Vector3 eye = center + normal * 0.25f;
@@ -132,7 +151,7 @@ namespace SplashClash
                     float fall = 1f - dist / reach;
                     p.ReceiveHit(new HitInfo
                     {
-                        attacker = s.owner, point = p.Chest, velocity = d.normalized * def.splashReaction * Mathf.Lerp(0.3f, 1f, fall) + p.Velocity, soak = def.soakSplash * Mathf.Lerp(0.35f, 1f, fall),
+                        kind = HitKind.Splash, size = def.size, normal = -d.normalized, attacker = s.owner, point = p.Chest - d.normalized * 0.28f, velocity = d.normalized * def.splashReaction * Mathf.Lerp(0.3f, 1f, fall) + p.Velocity, soak = def.soakSplash * Mathf.Lerp(0.35f, 1f, fall),
                         region = HitRegion.Torso, body = p.Rig.Bodies[1], directness = 1f, mass = 1f, reactionModifier = 1f, headshotModifier = 1f, impulseModifier = 1.3f,
                         cap = def.size == BalloonSize.XXL ? ReactionLevel.Knockdown : ReactionLevel.Stagger
                     });

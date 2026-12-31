@@ -5,7 +5,9 @@ namespace SplashClash
     public struct HitInfo
     {
         public Participant attacker;
-        public Vector3 point, velocity;
+        public Vector3 point, normal, velocity;
+        public HitKind kind;
+        public BalloonSize size;
         public float soak;
         public HitRegion region;
         public Rigidbody body;
@@ -29,6 +31,7 @@ namespace SplashClash
         public string DisplayName;
         public bool IsHuman;
         public ClassDefinition Class { get; private set; }
+        public GunId GunChoice = GunId.RapidBlaster;
         public ICommandSource Source;
         public MatchStats Stats = new MatchStats();
         public CharacterMotor Motor { get; private set; }
@@ -52,7 +55,12 @@ namespace SplashClash
 
         float _sinceSoaked = 99f, _stateTimer, _staggerCooldown, _dripTimer, _refillSound;
         Participant _knockedBy;
-        float _bowlCooldown;
+        float _bowlCooldown, _faceTimer, _sinceStream = 9f, _drySince, _swish, _shakeWait;
+        readonly float[] _regionWet = new float[4];
+        /// <summary>Rises while a stream stays on this character.</summary>
+        public float StreamHeat { get; private set; }
+        /// <summary>Soak taken during roughly the last second; bots read it as pressure.</summary>
+        public float Pressure { get; private set; }
         GameObject _shield;
         Material _shieldMat;
 
@@ -70,12 +78,12 @@ namespace SplashClash
         public float WaterShare { get { return Water / Class.waterCapacity; } }
         public float SoakShare { get { return Soak / Class.soakCapacity; } }
 
-        public static Participant Create(Transform parent, int id, int team, ClassDefinition cls, int look)
+        public static Participant Create(Transform parent, int id, int team, ClassDefinition cls, int look, GunId gun = GunId.RapidBlaster)
         {
             var go = new GameObject("P" + id + " " + Teams.Names[team]);
             go.transform.SetParent(parent, false);
             var p = go.AddComponent<Participant>();
-            p.Id = id; p.Team = team; p.Look = look;
+            p.Id = id; p.Team = team; p.Look = look; p.GunChoice = gun;
             p.Motor = go.AddComponent<CharacterMotor>();
             p.Motor.Landed += p.OnLanded;
             p.Motor.Jumped += () => { p.Anim.Jump(); AudioManager.Play(Sfx.Jump, p.transform.position, 0.6f); };
@@ -90,6 +98,7 @@ namespace SplashClash
             if (Rig != null) { Ragdoll.Freeze(); Equipment.Dispose(); Rig.gameObject.SetActive(false); Destroy(Rig.gameObject); }
             Class = cls;
             Rig = CharacterRig.Create(transform, this, cls.id, Team, Look);
+            Rig.SetGun(GunChoice, Team);
             Anim = new CharacterAnimator(Rig, transform) { Bomber = cls.id == ClassId.Bomber };
             Ragdoll = new RagdollController(this, Rig);
             Equipment = Equipment.Create(this);
@@ -110,7 +119,7 @@ namespace SplashClash
             Ragdoll.Freeze();
             Rig.ResetLimbOffsets();
             Rig.transform.localPosition = Vector3.zero; Rig.transform.localRotation = Quaternion.identity; Rig.transform.localScale = Vector3.one;
-            Rig.SetVisible(true); Rig.SetFace(false);
+            Rig.SetVisible(true); Rig.SetFace(CharacterRig.Face.Normal); _faceTimer = 0f; StreamHeat = 0f; Pressure = 0f; System.Array.Clear(_regionWet, 0, 4);
             Anim.ClearBlend();
             Motor.Teleport(SpawnPoint, SpawnYaw);
             Motor.Controller.enabled = true;
@@ -158,7 +167,7 @@ namespace SplashClash
                 case LifeState.Recovering:
                     _stateTimer -= dt;
                     Motor.Tick(ParticipantCommand.Empty, Class, 0f, dt);
-                    if (_stateTimer <= 0f) State = LifeState.Active;
+                    if (_stateTimer <= 0f) { State = LifeState.Active; if (SoakShare > 0.2f) WetDog(); }
                     break;
                 case LifeState.Soaked:
                     _stateTimer -= dt; RespawnTimer -= dt;
@@ -173,7 +182,7 @@ namespace SplashClash
                     break;
                 case LifeState.Out:
                     RespawnTimer -= dt;
-                    if (RespawnTimer <= 0f && (World.Match == null || World.Match.AllowRespawn)) Spawn(true);
+                    if (RespawnTimer <= 0f && (World.Match == null || World.Match.AllowRespawn)) { if (World.Match != null) World.Match.ChooseSpawn(this); Spawn(true); }
                     break;
             }
             Upkeep(dt);
@@ -186,8 +195,8 @@ namespace SplashClash
             Vector3 flat = AimPoint - transform.position; flat.y = 0f;
             if (flat.sqrMagnitude > 0.04f)
                 transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(flat), 1f - Mathf.Exp(-(IsHuman ? 22f : 14f) * dt));
-            float scale = Equipment.MoveScale * (Staggered ? 0.25f : 1f);
-            if (Staggered) { cmd.jump = false; cmd.sprint = false; cmd.primary = cmd.secondary = cmd.ability = false; }
+            float scale = Equipment.Mobility * (Staggered ? 0.25f : 1f);
+            if (Staggered) { cmd.jump = false; cmd.sprint = false; cmd.primary = cmd.secondary = cmd.ability = cmd.reload = false; cmd.slot = -1; }
             Motor.Tick(cmd, Class, scale, dt);
             Equipment.Tick(cmd, dt);
             if (Equipment.FiredThisFrame) SpawnProtection = Mathf.Min(SpawnProtection, 0.15f);
@@ -218,8 +227,10 @@ namespace SplashClash
                 if (Water < Class.waterCapacity * Rules.trickleShare && !Equipment.Firing) rate += Rules.tricklePerSecond;
             }
             if (rate > 0f) Water = Mathf.Min(Class.waterCapacity, Water + rate * dt);
+            Anim.Refill = Refilling ? 1f : 0f;
             if (Refilling)
             {
+                Equipment.TopUp(dt * 1.2f);
                 _refillSound -= dt;
                 if (_refillSound <= 0f)
                 {
@@ -230,11 +241,45 @@ namespace SplashClash
                 }
             }
             if (_shield.activeSelf != SpawnProtection > 0f) _shield.SetActive(SpawnProtection > 0f);
-            Rig.Skin.SetFloat("_Wet", InPlay ? SoakShare * 0.8f : 1f);
-            if (_sinceSoaked < 10f && LastAttacker != null) Rig.Skin.SetColor("_WetColor", Palette.Team[LastAttacker.Team]);
-            _dripTimer -= dt;
-            if (InPlay && SoakShare > 0.35f && _dripTimer <= 0f) { _dripTimer = 0.3f - SoakShare * 0.2f; FxManager.Drip(Chest, Palette.Water); }
+            Pressure = Mathf.Max(0f, Pressure - dt * Mathf.Max(18f, Pressure));
+            _sinceStream += dt; if (_sinceStream > 0.25f) StreamHeat = Mathf.MoveTowards(StreamHeat, 0f, dt * 1.6f);
+            if (World.Headless) return;
+            Look3(dt);
         }
+
+        /// <summary>Everything that only shows how wet and how surprised somebody is.</summary>
+        void Look3(float dt)
+        {
+            float all = InPlay ? SoakShare : 1f;
+            for (int i = 0; i < 4; i++)
+            {
+                _regionWet[i] = Mathf.MoveTowards(_regionWet[i], 0f, dt * 0.09f);
+                Rig.Skins[i].SetFloat(IdWet, Mathf.Clamp01(Mathf.Max(all * 0.95f, _regionWet[i])));
+            }
+            _dripTimer -= dt;
+            if (State != LifeState.Out && all > 0.22f && _dripTimer <= 0f)
+            {
+                _dripTimer = Mathf.Lerp(0.34f, 0.05f, all) * (0.7f + Random.value * 0.6f);
+                int b = Random.Range(0, CharacterRig.BoneCount);
+                FxManager.Drip(Rig.Bones[b].position, Color.Lerp(Palette.Water, Color.white, 0.3f));
+                if (all > 0.6f && Random.value < 0.12f) AudioManager.Play(Sfx.Drop, Chest, 0.16f);
+            }
+            // Wet cloth swishes with quick movement.
+            _swish -= dt * new Vector2(Velocity.x, Velocity.z).magnitude;
+            if (_swish <= 0f && State == LifeState.Active) { _swish = 3.1f; if (Motor.Grounded) AudioManager.Play(Sfx.Cloth, Chest, (IsHuman ? 0.2f : 0.09f) * (0.6f + all), 1.1f - all * 0.3f); }
+            if (_faceTimer > 0f) { _faceTimer -= dt; if (_faceTimer <= 0f && !Ragdoll.Active) Rig.SetFace(CharacterRig.Face.Normal); }
+            // Nobody stands around dripping: shake it off once things calm down.
+            _shakeWait -= dt;
+            if (CanAct && SoakShare > 0.4f && _sinceSoaked > 2.2f && _sinceSoaked < 3f && _shakeWait <= 0f && !Equipment.Firing) WetDog();
+            if (Anim.ShakingOff) FxManager.ShakeDrops(Chest, Color.Lerp(Palette.Water, Color.white, 0.4f));
+        }
+
+        void WetDog() { if (_shakeWait > 0f) return; _shakeWait = 5f; Anim.ShakeOff(0.55f); AudioManager.Play(Sfx.ShakeOff, Chest, IsHuman ? 0.5f : 0.3f); }
+
+        /// <summary>Shows an expression for a moment. The dizzy ragdoll face always wins.</summary>
+        public void Express(CharacterRig.Face f, float seconds) { if (Ragdoll.Active || World.Headless) return; Rig.SetFace(f); _faceTimer = seconds; }
+
+        static readonly int IdWet = Shader.PropertyToID("_Wet");
 
         void FixedUpdate() { if (Ragdoll != null) Ragdoll.FixedTick(Time.fixedDeltaTime, Impact); }
 
@@ -287,13 +332,45 @@ namespace SplashClash
                 if (h.region == HitRegion.Head) h.attacker.Stats.headshots++;
             }
             if (GameEvents.Impact != null && (h.mass > 0f)) GameEvents.Impact(h.attacker, this, result, h.directBalloon);
-            if (GameEvents.WaterHit != null) GameEvents.WaterHit(h.attacker, this);
-
-            if (!(World.NoSoak && IsHuman)) Soak += h.soak * (h.region == HitRegion.Head && h.directBalloon ? 1.3f : 1f);
+            float soak = h.soak * (h.region == HitRegion.Head && h.directBalloon ? 1.3f : 1f);
+            if (!(World.NoSoak && IsHuman)) Soak += soak;
+            Stats.soakTaken += soak; Pressure += soak;
+            if (h.attacker != null && h.attacker != this) h.attacker.Stats.soakDealt += soak;
             _sinceSoaked = 0f;
-            if (Soak >= Class.soakCapacity) KnockOut(h, result);
+            if (h.kind == HitKind.Stream) { StreamHeat = Mathf.Min(1f, StreamHeat + 0.05f + h.soak * 0.012f); _sinceStream = 0f; }
+            bool out_ = Soak >= Class.soakCapacity;
+            if (!World.Headless) React(h, result);
+            if (out_) KnockOut(h, result);
+            Report(h, result, out_);
             return result;
         }
+
+        /// <summary>Local wet patch, struck body part and face.</summary>
+        void React(in HitInfo h, in ImpactResult r)
+        {
+            float add = h.kind == HitKind.Stream ? 0.07f : h.kind == HitKind.Splash ? 0.3f : 0.45f + 0.15f * (int)h.size;
+            if (h.kind == HitKind.Splash || h.kind == HitKind.Blast) for (int i = 0; i < 4; i++) _regionWet[i] = Mathf.Min(1f, _regionWet[i] + add);
+            else { _regionWet[(int)h.region] = Mathf.Min(1f, _regionWet[(int)h.region] + add); if (h.kind != HitKind.Stream) for (int i = 0; i < 4; i++) _regionWet[i] = Mathf.Min(1f, _regionWet[i] + add * 0.35f); }
+            Vector3 dir = h.velocity.sqrMagnitude > 0.01f ? h.velocity.normalized : -transform.forward;
+            if (h.kind == HitKind.Stream) Anim.Struck(h.region, dir, h.point, 0.55f + StreamHeat * 0.9f);
+            else Anim.Struck(h.region, dir, h.point, 2.2f + Mathf.Min(9f, r.score * 0.28f));
+            if (h.kind != HitKind.Stream || StreamHeat > 0.45f) Express(CharacterRig.Face.Shock, h.kind == HitKind.Stream ? 0.35f : 0.8f);
+        }
+
+        void Report(in HitInfo h, in ImpactResult r, bool knockout)
+        {
+            if (World.Headless && GameEvents.Hit == null) return;
+            var rep = new HitReport
+            {
+                attacker = h.attacker, victim = this, point = h.point, normal = h.normal.sqrMagnitude > 0.01f ? h.normal : -h.velocity.normalized, velocity = h.velocity, kind = h.kind, size = h.size, region = h.region,
+                level = r.level, tripped = r.tripped, knockout = knockout, soak = h.soak, heat = StreamHeat, tier = HitReport.TierOf(h.kind, h.region, h.size, r.level)
+            };
+            FxManager.BodyHit(rep, SoakShare);
+            if (h.attacker != null && h.attacker != this && (rep.tier == HitTier.Power || knockout)) h.attacker.Gloat();
+            if (GameEvents.Hit != null) GameEvents.Hit(rep);
+        }
+
+        void Gloat() { if (!CanAct) return; Express(CharacterRig.Face.Happy, 1.6f); if (!IsHuman) { Anim.Cheer(0.7f); AudioManager.Play(Sfx.Cheer, Head, 0.3f, 0.9f + (Look % 5) * 0.08f); } }
 
         void Apply(in ImpactResult r, in HitInfo h)
         {
@@ -381,7 +458,8 @@ namespace SplashClash
             Soak = Class.soakCapacity;
             Stats.timesSoaked++;
             var by = h.attacker != null ? h.attacker : LastAttacker;
-            if (by != null && by != this) by.Stats.knockouts++;
+            if (by != null && by != this) { by.Stats.knockouts++; by.Stats.streak++; by.Stats.bestStreak = Mathf.Max(by.Stats.bestStreak, by.Stats.streak); }
+            Stats.streak = 0;
             Vector3 dir = h.velocity; dir.y = 0f;
             Vector3 shove = (dir.sqrMagnitude > 0.01f ? dir.normalized * 3f : Vector3.zero) + Vector3.up * 5.5f + r.shove * 0.4f;
             if (!Ragdoll.Active)
@@ -392,10 +470,11 @@ namespace SplashClash
             }
             else Ragdoll.Nudge(shove, null, Impact);
             State = LifeState.Soaked; _stateTimer = 1.25f; RespawnTimer = Rules.respawnSeconds;
+            if (World.Match != null && by != this) World.Match.Soaked(by);
             int team = by != null ? by.Team : Team;
             Vector3 at = Position + Vector3.up * 0.3f;
             if (World.Territory != null) World.Credit(by, World.Territory.PaintBelowSplash(at, Rules.knockoutSplashRadius, team));
-            FxManager.Burst(BalloonSize.Large, at + Vector3.up * 0.4f, Vector3.up, Palette.Team[team]);
+            FxManager.KnockoutSplash(at + Vector3.up * 0.4f, Palette.Team[team]);
             AudioManager.Play(Sfx.Soaked, at, 1f);
             if (GameEvents.Soaked != null) GameEvents.Soaked(by, this);
         }

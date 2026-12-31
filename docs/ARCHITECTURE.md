@@ -1,4 +1,4 @@
-# Architecture and decisions (M001)
+# Architecture and decisions (M002)
 
 Code: `Assets/SplashClash/`. One scene with one `GameApp` object; everything else is built at start.
 
@@ -9,7 +9,7 @@ Code: `Assets/SplashClash/`. One scene with one `GameApp` object; everything els
 | Participants | `Runtime/Characters` | Rig, animator, motor, ragdoll, `Participant` state |
 | Impact | `Runtime/Impact` | Pure function from `ImpactInput` to `ImpactResult` |
 | Equipment | `Runtime/Equipment` | Pooled bolts and balloons, swept against hit regions |
-| Match, arena, AI | `Runtime/Match`, `Arena`, `AI` | |
+| Match, arena, AI | `Runtime/Match`, `Arena`, `AI` | `MatchSetup` holds every choice before a match. `ArenaBuilder` is the shared kit; one class per arena. |
 | FX, audio, UI, dev | `Runtime/FX`, `Audio`, `UI`, `Dev` | Presentation reacts to `GameEvents` |
 
 ## Decisions
@@ -21,8 +21,13 @@ Code: `Assets/SplashClash/`. One scene with one `GameApp` object; everything els
 - **Code-built art.** `MeshKit` writes vertex-coloured meshes for a few small URP shaders. No external art to license.
 - **Sounds by file name.** `Resources/Audio/Sfx/<Name>_<n>.wav`; replace files to replace sounds.
 
+- **Hits are reported by the victim.** `Participant.ReceiveHit` raises `GameEvents.Hit` with a `HitReport` after soak and reaction were applied. Crosshair, lens, sounds and body splashes use nothing else, so feedback cannot appear for a miss.
+- **A side is an index.** Free-for-All gives every player their own of the six side indices, so friendly fire, paint and scoring need no special case. Sides 4-6 use a second paint texture that the shader reads only when needed.
+- **Guns live in the `Equipment` base**, defined in code in `Guns.All`. Class kits do not know about them; the base withholds their triggers while the gun is out.
+- **Arenas load on demand** and replace each other within a frame. Bushes have their own layer that only blocks bot sight.
+
 ## Automated runs of a build
-`-scSim N -scOut file` (headless bot matches, add `-batchmode -nographics`, optional `-scDiff 0..2 -scSeed n -scLen s`), `-scPlaytest`, `-scPerf 1 -scQuality 0..2`, `-scCapture dir`, `-scClip dir`. They write a report and exit 0 on success.
+`-scSim N -scOut file` (headless bot matches, add `-batchmode -nographics`, optional `-scDiff 0..2 -scSeed n -scLen s`), `-scPlaytest`, `-scCombat` (hit reports, misses and reloads of every weapon), `-scPerf 1 -scQuality 0..2`, `-scTour dir` (every arena, mode and gun), `-scThumbs dir` (setup pictures), `-scCapture dir`, `-scClip dir`. `-scSim` and `-scPerf` also take `-scMode 0..3 -scArena 0..2 -scTeams -scPer -scSolo`. They write a report and exit 0 on success.
 
 ## Foundation
 Bootstrapped with `_StarterUnityPack` 1.2.0 (graphics-presets, perf-overlay, audio-volume, settings) and GameDevTracker 0.2.3. Both were available; nothing was substituted.

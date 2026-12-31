@@ -4,7 +4,7 @@ using UnityEngine;
 namespace SplashClash
 {
     /// <summary>All effects come from a few shared, capped particle systems plus a small pool of water domes. Nothing is instantiated per hit.</summary>
-    public sealed class FxManager : MonoBehaviour
+    public sealed partial class FxManager : MonoBehaviour
     {
         static FxManager s_i;
         /// <summary>0.4 on the performance preset, 1 otherwise.</summary>
@@ -21,7 +21,7 @@ namespace SplashClash
         void Awake()
         {
             s_i = this;
-            _drops = Make("Drops", 2, 900, 1.6f, ParticleSystemRenderMode.Stretch);
+            _drops = Make("Drops", 2, 1800, 1.6f, ParticleSystemRenderMode.Stretch);
             _rings = Make("Rings", 1, 120, 0f, ParticleSystemRenderMode.HorizontalBillboard);
             _puffs = Make("Puffs", 4, 400, -0.03f, ParticleSystemRenderMode.Billboard);
             _stars = Make("Stars", 3, 200, 0.1f, ParticleSystemRenderMode.Billboard);
