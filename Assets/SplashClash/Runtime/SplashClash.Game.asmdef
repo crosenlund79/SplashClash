@@ -1,0 +1,3 @@
+{ "name": "SplashClash.Game", "rootNamespace": "SplashClash",
+  "references": ["SplashClash.Territory", "Unity.InputSystem", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime", "FrogBox.AudioVolume", "FrogBox.GraphicsPresets", "FrogBox.Settings", "FrogBox.PerfOverlay"],
+  "autoReferenced": true }

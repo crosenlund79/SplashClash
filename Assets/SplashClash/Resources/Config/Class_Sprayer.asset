@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1961d71965f5db14cac68d49180a5998, type: 3}
+  m_Name: Class_Sprayer
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.ClassDefinition
+  id: 0
+  displayName: Sprayer
+  role: Ground painter
+  summary: Covers and reclaims ground faster than anyone.
+  ratingCoverage: 5
+  ratingImpact: 2
+  ratingRange: 2
+  ratingToughness: 3
+  moveSpeed: 6.4
+  sprintMultiplier: 1.35
+  acceleration: 55
+  airControl: 0.45
+  jumpSpeed: 8
+  firingSlow: 0.86
+  waterCapacity: 130
+  soakCapacity: 118
+  impactResistance: 1
+  primary:
+    waterCost: 0.85
+    interval: 0.07
+    projectiles: 1
+    speed: 19
+    gravityScale: 1.5
+    spread: 9
+    lifetime: 1.6
+    paintRadius: 0.72
+    paintStrength: 0.75
+    dripRadius: 0.42
+    dripSpacing: 1.1
+    soak: 2.3
+    knockback: 0.35
+    impactMass: 0
+    maxReaction: 1
+    range: 5
+  secondary:
+    waterCost: 13
+    interval: 1.5
+    projectiles: 18
+    speed: 12
+    gravityScale: 1.4
+    spread: 105
+    lifetime: 1.2
+    paintRadius: 0.8
+    paintStrength: 0.9
+    dripRadius: 0.5
+    dripSpacing: 1
+    soak: 4
+    knockback: 1.2
+    impactMass: 0
+    maxReaction: 1
+    range: 5
+  ability:
+    displayName: Pressure Surge
+    description: wider, stronger spray for a few seconds
+    cooldown: 20
+    duration: 5
+    spreadMultiplier: 4.5
+    rateMultiplier: 1.6
+    paintMultiplier: 1.25
+    waterMultiplier: 1.15
+    count: 1
+    durability: 100

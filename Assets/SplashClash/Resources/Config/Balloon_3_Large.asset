@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ac1df7193655c74092b251fb59c833c, type: 3}
+  m_Name: Balloon_3_Large
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.BalloonDefinition
+  size: 2
+  displayName: Large
+  mass: 2.5
+  minLaunchSpeed: 9
+  maxLaunchSpeed: 18.5
+  quickThrowCharge: 0.45
+  chargeTime: 1
+  gravityScale: 1.35
+  visualRadius: 0.27
+  waterCost: 20
+  throwInterval: 1.3
+  windup: 0.17
+  splashRadius: 3.1
+  coverageStrength: 1
+  satellites: 6
+  soakDirect: 50
+  soakSplash: 28
+  impactImpulse: 1.1
+  reactionModifier: 1.15
+  headshotModifier: 1
+  splashReaction: 16

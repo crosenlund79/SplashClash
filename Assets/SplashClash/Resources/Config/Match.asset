@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e6158e579c5784458961889a9cebdbf, type: 3}
+  m_Name: Match
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.MatchConfig
+  teamCount: 3
+  playersPerTeam: 4
+  matchSeconds: 240
+  countdownSeconds: 3
+  finalCountdownSeconds: 10
+  respawnSeconds: 4
+  spawnProtectionSeconds: 2.5
+  soakDryDelay: 4
+  soakDryPerSecond: 12
+  knockoutSplashRadius: 2.4
+  stationRefillPerSecond: 65
+  spawnRefillPerSecond: 90
+  poolRefillPerSecond: 22
+  trickleShare: 0.3
+  tricklePerSecond: 5
+  sprinklerDuration: 8
+  sprinklerCooldown: 22
+  sprinklerRadius: 6.5
+  sprinklerHoldTime: 0.6
+  sprinklerFirstDelay: 15
+  barrelRadius: 3.2
+  barrelRegenerate: 25
+  barrelSoak: 30
+  barrelDurability: 18
+  barrelReactionMass: 3
+  barrelReactionSpeed: 13
+  territory:
+    cellSize: 0.25
+    layers: 2
+    blockSize: 8
+    teams: 3
+    clearance: 0.35
+    freshDuration: 0.55

@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1961d71965f5db14cac68d49180a5998, type: 3}
+  m_Name: Class_Defender
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.ClassDefinition
+  id: 2
+  displayName: Defender
+  role: Route keeper
+  summary: Shoves opponents out of narrow routes and shields the team.
+  ratingCoverage: 2
+  ratingImpact: 4
+  ratingRange: 3
+  ratingToughness: 5
+  moveSpeed: 5.5
+  sprintMultiplier: 1.3
+  acceleration: 55
+  airControl: 0.45
+  jumpSpeed: 7.4
+  firingSlow: 0.7
+  waterCapacity: 110
+  soakCapacity: 145
+  impactResistance: 1.25
+  primary:
+    waterCost: 7
+    interval: 0.72
+    projectiles: 1
+    speed: 24
+    gravityScale: 1.1
+    spread: 0
+    lifetime: 1.6
+    paintRadius: 1.15
+    paintStrength: 1
+    dripRadius: 0.62
+    dripSpacing: 0.9
+    soak: 17
+    knockback: 6.5
+    impactMass: 1
+    maxReaction: 2
+    range: 5
+  secondary:
+    waterCost: 14
+    interval: 4.5
+    projectiles: 5
+    speed: 24
+    gravityScale: 1
+    spread: 110
+    lifetime: 1.5
+    paintRadius: 0.7
+    paintStrength: 1
+    dripRadius: 0.4
+    dripSpacing: 1
+    soak: 12
+    knockback: 13
+    impactMass: 1
+    maxReaction: 2
+    range: 5
+  ability:
+    displayName: Inflatable Barricade
+    description: bouncy cover that stops enemy water
+    cooldown: 19
+    duration: 10
+    spreadMultiplier: 1
+    rateMultiplier: 1
+    paintMultiplier: 1
+    waterMultiplier: 1
+    count: 1
+    durability: 130

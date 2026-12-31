@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4ac1df7193655c74092b251fb59c833c, type: 3}
+  m_Name: Balloon_1_Small
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.BalloonDefinition
+  size: 0
+  displayName: Small
+  mass: 0.35
+  minLaunchSpeed: 13
+  maxLaunchSpeed: 36
+  quickThrowCharge: 0.35
+  chargeTime: 0.65
+  gravityScale: 1
+  visualRadius: 0.11
+  waterCost: 5
+  throwInterval: 0.38
+  windup: 0.07
+  splashRadius: 1.25
+  coverageStrength: 0.8
+  satellites: 2
+  soakDirect: 20
+  soakSplash: 8
+  impactImpulse: 1.05
+  reactionModifier: 1
+  headshotModifier: 1.25
+  splashReaction: 3

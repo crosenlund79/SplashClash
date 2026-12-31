@@ -1,0 +1,1 @@
+{ "name": "SplashClash.Editor", "references": ["SplashClash.Game", "SplashClash.Territory", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"], "includePlatforms": ["Editor"] }

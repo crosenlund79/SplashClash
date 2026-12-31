@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1961d71965f5db14cac68d49180a5998, type: 3}
+  m_Name: Class_Bomber
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.ClassDefinition
+  id: 1
+  displayName: Bomber
+  role: Balloon artist
+  summary: Reaches over cover and flattens groups.
+  ratingCoverage: 3
+  ratingImpact: 5
+  ratingRange: 5
+  ratingToughness: 2
+  moveSpeed: 6.2
+  sprintMultiplier: 1.35
+  acceleration: 55
+  airControl: 0.45
+  jumpSpeed: 8
+  firingSlow: 0.85
+  waterCapacity: 100
+  soakCapacity: 110
+  impactResistance: 1
+  primary:
+    waterCost: 1
+    interval: 0.1
+    projectiles: 1
+    speed: 24
+    gravityScale: 1
+    spread: 70
+    lifetime: 1.5
+    paintRadius: 0.7
+    paintStrength: 1
+    dripRadius: 0.4
+    dripSpacing: 1
+    soak: 3
+    knockback: 0.5
+    impactMass: 0
+    maxReaction: 1
+    range: 5
+  secondary:
+    waterCost: 1
+    interval: 0.1
+    projectiles: 1
+    speed: 24
+    gravityScale: 1
+    spread: 3
+    lifetime: 1.5
+    paintRadius: 0.7
+    paintStrength: 1
+    dripRadius: 0.4
+    dripSpacing: 1
+    soak: 3
+    knockback: 0.5
+    impactMass: 0
+    maxReaction: 1
+    range: 5
+  ability:
+    displayName: Splash Party
+    description: a fan of small balloons
+    cooldown: 17
+    duration: 0.6
+    spreadMultiplier: 1
+    rateMultiplier: 1
+    paintMultiplier: 1.3
+    waterMultiplier: 1
+    count: 8
+    durability: 100

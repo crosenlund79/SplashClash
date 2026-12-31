@@ -1,0 +1,7 @@
+{
+  "schema": "frogbox.gdt.config/2",
+  "enabled": true,
+  "public_name": "SplashClash",
+  "project_id": "p-ca6f1f236a",
+  "tracker_repo": "crosenlund79/GameDevTracker"
+}

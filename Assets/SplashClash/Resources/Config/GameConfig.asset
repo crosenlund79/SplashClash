@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9497f6b145b021e489a65c351777eb8d, type: 3}
+  m_Name: GameConfig
+  m_EditorClassIdentifier: SplashClash.Game::SplashClash.GameConfig
+  match: {fileID: 11400000, guid: debc25f69feda914e90c296cf0aa8727, type: 2}
+  impact: {fileID: 11400000, guid: bcc87e5258e04704dab959ab43b04218, type: 2}
+  classes:
+  - {fileID: 11400000, guid: 8bb56f6573cc62c4abd94e002cb44ea6, type: 2}
+  - {fileID: 11400000, guid: 29a624ab3315ca648b0917912fb7018d, type: 2}
+  - {fileID: 11400000, guid: 3bb44f8cd22a3d44aa3f1e681df9d039, type: 2}
+  balloons:
+  - {fileID: 11400000, guid: 816a067b6579b2f449711754e591a513, type: 2}
+  - {fileID: 11400000, guid: 9e3ac3676d0c18d479b46a11f1c00d12, type: 2}
+  - {fileID: 11400000, guid: e48e22441840ed8498ab25c5e5bddf02, type: 2}
+  - {fileID: 11400000, guid: 0c44188375a647740834578d1671f3df, type: 2}
+  difficulties:
+  - {fileID: 11400000, guid: 19806ab200c215a4fa26187aac31ac80, type: 2}
+  - {fileID: 11400000, guid: 7d35489280bc3674abef6855d9534a8d, type: 2}
+  - {fileID: 11400000, guid: f05a3f995fc27ee44b064d276f96d41a, type: 2}
+  teamLineup: 00000000010000000200000000000000i
