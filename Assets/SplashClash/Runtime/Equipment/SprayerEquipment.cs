@@ -33,8 +33,9 @@ namespace SplashClash
                 _sweep += 1f;
                 Vector3 m = MuzzlePosition();
                 float spread = w.spread * (surge ? a.spreadMultiplier : 1f) * 0.5f;
-                float yaw = surge ? Mathf.Sin(_sweep * 1.9f) * spread : Random.Range(-spread, spread);
-                Vector3 v = Fan(AimVelocity(m, w.speed, w.gravityScale), yaw, Random.Range(-1f, 1f)) * Random.Range(0.93f, 1.05f);
+                // The hose wanders smoothly, so its bolts form one connected stream.
+                float yaw = surge ? Mathf.Sin(_sweep * 0.55f) * spread : Wander(0f) * spread;
+                Vector3 v = Fan(AimVelocity(m, w.speed, w.gravityScale), yaw, Wander(31f)) * (0.99f + 0.05f * Wander(57f));
                 World.Bolts.Fire(P, w, m, v, 0.075f, surge ? a.paintMultiplier : 1f);
                 RecoilAmount = Mathf.Max(RecoilAmount, 0.18f + 0.1f * Random.value);
             }
@@ -43,7 +44,7 @@ namespace SplashClash
             {
                 _sound = 0.095f;
                 AudioManager.Play(Sfx.Spray, P.transform.position, P.IsHuman ? 0.4f : 0.22f, surge ? 0.85f : 1f);
-                FxManager.Mist(P.Rig.Muzzle.position, P.Rig.Muzzle.forward, Palette.TeamLight[P.Team]);
+                FxManager.Muzzle(P.Rig.Muzzle.position, P.Rig.Muzzle.forward, P.Team, WaterStyle.Stream, surge ? 0.6f : 0.3f);
             }
         }
 
@@ -57,11 +58,11 @@ namespace SplashClash
             {
                 float yaw = Mathf.Lerp(-w.spread * 0.5f, w.spread * 0.5f, (i + 0.5f) / w.projectiles);
                 Vector3 v = Quaternion.AngleAxis(yaw, Vector3.up) * flat * (w.speed * Random.Range(0.55f, 1f)) + Vector3.up * Random.Range(0.6f, 2.2f);
-                World.Bolts.Fire(P, w, m, v, 0.1f, 1f);
+                World.Bolts.Fire(P, w, m, v, 0.11f, 1f, WaterStyle.Sheet);
             }
             RecoilAmount = 1f;
             P.Motor.AddPush(-flat * 2.5f);
-            FxManager.Mist(m, flat, Palette.TeamLight[P.Team], 10);
+            FxManager.Muzzle(P.Rig.Muzzle.position, flat, P.Team, WaterStyle.Sheet, 1f);
             AudioManager.Play(Sfx.WideBurst, m, 0.8f);
         }
     }

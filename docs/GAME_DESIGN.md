@@ -1,4 +1,4 @@
-# Splash Clash - game design (M002)
+# Splash Clash - game design (M003)
 
 ## Pillars
 1. **The ground is the score** in Splash Battle, the main mode. The largest share of paintable ground wins and knockouts only buy time. The other modes have their own goal.
@@ -20,10 +20,12 @@ Setup also picks arena, length (2-8 min), bot classes and bot skill. The standar
 ## Hit feedback
 | Tier | When | Crosshair | On the body |
 | --- | --- | --- | --- |
-| Light | Stream | Dots, closing to a ring while it stays on target | Ticks that grow and rise in pitch |
+| Light | Stream | Dots, closing to a ring while it stays on target | Splash where the jet lands, ticks that grow and rise in pitch |
 | Indirect | Splash from a near burst | Rounded brackets | Small fan on the side facing the burst |
 | Direct | Slug, balloon or blast on the body | Cross | Slap, flash, larger fan |
 | Power | Knockdown or worse, balloon to the head, any direct Large/XXL | Gold cross with rays | Crash, stars, ground ring; XXL adds a dome and a column of water |
+
+The chain is always nozzle, visible water, splash, reaction. Water leaves the nozzle of the gun in hand and its path is the path that is tested for hits, so it stops at fences and walls as well. When something close to the nozzle blocks the line to the crosshair, a small marker shows where the shot will land.
 
 Water that lands beside somebody only splashes on the ground. The struck part reacts and gets wet first. Clothes darken in their own colour with drops and running streaks, so teams stay readable.
 
@@ -47,6 +49,8 @@ Everybody carries one next to the class equipment. A gun has its own reservoir t
 | Long Shot | Hold for pressure, release | 9-21 m | 8 / 17 / 30 | 7 | 90% |
 | Drencher | Ten-drop wall | 0-5 m | up to 41 per 0.8 s | 6 | 84% |
 
+Each gun has its own water: thin darts (Squirt Pistol), short pellets (Rapid Blaster), a continuous jet (Tank Rifle), one long lance (Long Shot) and a broad sheet (Drencher).
+
 ## Balloons
 | | Mass | Launch m/s | Water | Splash radius | Interval |
 | --- | --- | --- | --- | --- | --- |
@@ -65,11 +69,14 @@ Two intended ways to a ragdoll: a fast small balloon to the head, or a square La
 ## Bots
 Bots have the player's equipment and rules. Each one has its own boldness, steadiness, caution, preferred flank and liking for its gun. They retreat when they take much water at once, refill before they are empty, chase drenched opponents, come from the side, help teammates under fire, sidestep balloons they notice in time, and pick gun or class equipment by distance.
 
+## Look
+A playful summer water fight, not a military one: toy vests, bandanas, goggles, camouflage shorts, visible tanks, hoses and balloon pouches. Teams are read from shirt, headgear and accessories. The world keeps natural colours so that team colours and water stand out. Ground water is see-through over soaked grass; it carries the full team tint only where territory scores.
+
 ## Arenas
 All three are threefold symmetric, so starts are equal.
 
 ### Backyard Blitz
- Each sector has a base, a deck with ramps and slide (walkable underneath), a mound, inflatable cover, garden flank, tap, three splash barrels and its own landmark (duck, ice cream, flamingo). The paddling pool with the claimable sprinkler is the shared centre.
+ Each sector has a base, a deck with ramps and slide (walkable underneath), a mound, inflatable cover, garden flank, tap, three splash barrels and its own landmark (cubby house, stack of pool rings, stone bed with a tree). The paddling pool with the claimable sprinkler arch is the shared centre.
 
 ### Neighborhood Park
 Open and wide. A bandstand on a hill in the middle looks over the meadow; hedges, trees, picnic tables and a sand castle break it up. Bushes hide people from bots until they shoot or come close. A climbing tower with stairs on both sides stands between each pair of bases. Rewards range and lobs.

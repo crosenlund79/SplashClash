@@ -9,6 +9,8 @@ namespace SplashClash
         public float TimeLeft { get; private set; }
         public float Cooldown { get; private set; }
         public Transform Head;
+        /// <summary>Height the water leaves from.</summary>
+        public float HeadHeight = 1.55f;
         public Renderer[] Petals;
         public const float InteractRange = 2.6f;
         Participant _user, _by;
@@ -63,8 +65,8 @@ namespace SplashClash
                     Vector3 dir = Quaternion.Euler(0f, _angle + a * 120f, 0f) * Vector3.forward;
                     float d = Mathf.Lerp(1.2f, reach, Mathf.Sqrt(Random.value));
                     // 40 degree lob that lands d metres out from the raised head.
-                    float v = Mathf.Sqrt(9.81f * d * d / (2f * Mathf.Pow(Mathf.Cos(0.7f), 2f) * (d * Mathf.Tan(0.7f) + 1.5f)));
-                    World.Bolts.Fire(_by, Owner, _spray, transform.position + Vector3.up * 1.55f + dir * 0.45f, (dir * Mathf.Cos(0.7f) + Vector3.up * Mathf.Sin(0.7f)) * v, 0.085f);
+                    float v = Mathf.Sqrt(9.81f * d * d / (2f * Mathf.Pow(Mathf.Cos(0.7f), 2f) * (d * Mathf.Tan(0.7f) + HeadHeight)));
+                    World.Bolts.Fire(_by, Owner, _spray, transform.position + Vector3.up * HeadHeight + dir * 0.5f, (dir * Mathf.Cos(0.7f) + Vector3.up * Mathf.Sin(0.7f)) * v, 0.085f);
                 }
             }
             if (TimeLeft <= 0f) { Owner = -1; Cooldown = Cfg.sprinklerCooldown; Paint(); }

@@ -20,14 +20,15 @@ Shader "SplashClash/Sky"
             {
                 float3 d = normalize(i.d);
                 half3 c = lerp(_Horizon.rgb, _Top.rgb, pow(saturate(d.y), 0.55));
-                // Flat-bottomed cartoon clouds on a dome projection.
+                // Light fair-weather clouds on a dome projection.
                 if (d.y > 0.02)
                 {
-                    float2 p = d.xz / (d.y + 0.22) * 1.15 + _Time.y * 0.006;
-                    float n = SCNoise(p * 1.1) * 0.55 + SCNoise(p * 2.7 + 3.1) * 0.3 + SCNoise(p * 6.1) * 0.15;
-                    half cloud = smoothstep(0.56, 0.62, n) * smoothstep(0.02, 0.16, d.y);
-                    half3 cc = lerp(half3(0.86, 0.92, 0.98), half3(1, 1, 1), smoothstep(0.6, 0.74, n));
-                    c = lerp(c, cc, cloud * 0.92);
+                    float2 p = d.xz / (d.y + 0.25) * 1.05 + _Time.y * 0.005;
+                    p += 0.35 * float2(SCNoise(p * 1.7), SCNoise(p * 1.7 + 8.1));
+                    float n = SCFbm(p * 1.05) * 0.72 + SCFbm(p * 5.3 + 2.0) * 0.28;
+                    half cloud = smoothstep(0.50, 0.70, n) * smoothstep(0.02, 0.22, d.y);
+                    half3 cc = lerp(half3(0.80, 0.86, 0.93), half3(1, 1, 1), smoothstep(0.52, 0.72, n));
+                    c = lerp(c, cc, cloud * 0.85);
                 }
                 c = lerp(c, _Ground.rgb, smoothstep(0.0, -0.06, d.y));
                 float s = dot(d, normalize(_MainLightPosition.xyz));

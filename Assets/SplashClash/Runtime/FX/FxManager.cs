@@ -10,7 +10,7 @@ namespace SplashClash
         /// <summary>0.4 on the performance preset, 1 otherwise.</summary>
         public static float Density = 1f;
 
-        ParticleSystem _drops, _rings, _puffs, _stars, _shreds, _flash;
+        ParticleSystem _drops, _rings, _puffs, _stars, _shreds, _flash, _crowns;
         sealed class Dome { public GameObject go; public Material mat; public float age, life, radius; public Vector3 pos; }
         readonly List<Dome> _domes = new List<Dome>();
         struct Later { public float at; public Vector3 pos; public Color c; public float r; public int kind; }
@@ -27,6 +27,9 @@ namespace SplashClash
             _stars = Make("Stars", 3, 200, 0.1f, ParticleSystemRenderMode.Billboard);
             _shreds = Make("Shreds", 5, 250, 1.1f, ParticleSystemRenderMode.Billboard);
             _flash = Make("Flash", 0, 60, 0f, ParticleSystemRenderMode.Billboard);
+            // Splash crowns animate in the shader, which needs the age and a random number of every particle.
+            _crowns = Make("Crowns", 6, 160, 0f, ParticleSystemRenderMode.Billboard);
+            { var c = _crowns.colorOverLifetime; c.enabled = false; var r = _crowns.GetComponent<ParticleSystemRenderer>(); r.SetActiveVertexStreams(new List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.AgePercent, ParticleSystemVertexStream.StableRandomX }); r.sortingFudge = -2f; }
             Grow(_rings, 0.25f, 1f); Grow(_puffs, 0.5f, 1.3f); Grow(_flash, 1f, 0.2f); Grow(_drops, 1f, 0.35f); Grow(_stars, 1f, 0.1f);
         }
 
@@ -46,7 +49,7 @@ namespace SplashClash
             c.color = g;
             var r = go.GetComponent<ParticleSystemRenderer>();
             r.sharedMaterial = MaterialLibrary.Particle(shape); r.renderMode = mode; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
-            if (mode == ParticleSystemRenderMode.Stretch) { r.velocityScale = 0.045f; r.lengthScale = 1f; }
+            if (mode == ParticleSystemRenderMode.Stretch) { r.velocityScale = 0.06f; r.lengthScale = 1f; }
             r.maxParticleSize = 3f;
             ps.Play();
             return ps;
@@ -58,13 +61,17 @@ namespace SplashClash
 
         static void E(ParticleSystem ps, Vector3 pos, Vector3 vel, float size, float life, Color c, float spin = 0f)
         {
-            var p = new ParticleSystem.EmitParams { position = pos, velocity = vel, startSize = size, startLifetime = life, startColor = c, rotation = Random.value * 360f };
+            var p = new ParticleSystem.EmitParams { position = pos, velocity = vel, startSize = size, startLifetime = life, startColor = c, rotation = ps == s_i._drops ? 0f : Random.value * 360f };
             if (spin != 0f) p.angularVelocity = spin;
             ps.Emit(p, 1);
         }
 
         static int N(float n) { return Mathf.Max(1, Mathf.RoundToInt(n * Density)); }
-        static Color Mix(Color c) { return Color.Lerp(c, Color.white, Random.value * 0.45f); }
+        /// <summary>Water with a hint of the side's colour, from clear to foamy.</summary>
+        static Color Mix(Color c) { return Color.Lerp(Color.Lerp(c, Palette.Water, 0.35f), Color.white, Random.value * 0.6f); }
+        static Color Clear(Color c, float a = 0.92f) { return Color.Lerp(Color.Lerp(c, Palette.Water, 0.5f), Color.white, 0.35f).Alpha(a); }
+        /// <summary>A burst that tears open: diameter in metres.</summary>
+        void Crown(Vector3 p, float size, float life, Color c) { E(_crowns, p, Vector3.zero, size, life, Clear(c)); }
 
         void Update()
         {
@@ -117,7 +124,7 @@ namespace SplashClash
 
         void Crown(Vector3 p, Color c, int n, float ringSpeed, float up, float size, float life)
         {
-            n = N(n);
+            n = N(n * 1.7f); size *= 0.5f;
             for (int i = 0; i < n; i++)
             {
                 float a = (i + Random.value * 0.6f) / n * Mathf.PI * 2f, k = Random.Range(0.75f, 1.15f);
@@ -135,24 +142,25 @@ namespace SplashClash
         public static void Burst(BalloonSize size, Vector3 p, Vector3 normal, Color c)
         {
             if (Off) return;
-            Vector3 flat = p + Vector3.up * 0.06f;
+            // Rings lie on the ground, also when the balloon bursts on somebody's chest.
+            RaycastHit floor; Vector3 flat = (Physics.Raycast(p + Vector3.up * 0.1f, Vector3.down, out floor, 4f, Layers.ArenaMask, QueryTriggerInteraction.Ignore) ? floor.point : p) + Vector3.up * 0.06f;
             switch (size)
             {
                 case BalloonSize.Small:
-                    E(s_i._flash, p, Vector3.zero, 0.7f, 0.09f, Color.white);
+                    E(s_i._flash, p, Vector3.zero, 0.5f, 0.07f, Color.white); s_i.Crown(p, 1.5f, 0.3f, c);
                     for (int i = 0; i < N(11); i++) E(s_i._drops, p, (normal * 0.9f + Random.insideUnitSphere * 0.8f) * Random.Range(4f, 7f), Random.Range(0.05f, 0.1f), 0.35f, Mix(c));
                     s_i.Shreds(p, c, 3, 4f, 0.1f);
                     E(s_i._rings, flat, Vector3.zero, 2f, 0.22f, c.Alpha(0.8f));
                     break;
                 case BalloonSize.Medium:
-                    E(s_i._flash, p, Vector3.zero, 1.1f, 0.1f, Color.white);
+                    E(s_i._flash, p, Vector3.zero, 0.8f, 0.08f, Color.white); s_i.Crown(p + Vector3.up * 0.15f, 2.9f, 0.42f, c);
                     s_i.Crown(p, c, 20, 3.8f, 4.2f, 0.14f, 0.6f);
                     for (int i = 0; i < N(4); i++) E(s_i._puffs, p, Random.insideUnitSphere * 1.6f, 1.2f, 0.45f, Color.Lerp(c, Color.white, 0.6f).Alpha(0.5f));
                     s_i.Shreds(p, c, 6, 5f, 0.14f);
                     E(s_i._rings, flat, Vector3.zero, 4f, 0.32f, c.Alpha(0.85f));
                     break;
                 case BalloonSize.Large:
-                    s_i.AddDome(p, 2.1f, 0.34f, Color.Lerp(c, Color.white, 0.25f));
+                    s_i.AddDome(p, 2.1f, 0.34f, Clear(c)); s_i.Crown(p + Vector3.up * 0.4f, 5f, 0.55f, c); s_i.Crown(p + Vector3.up * 0.9f, 3.2f, 0.7f, Color.white);
                     s_i.Crown(p, c, 30, 5.2f, 6.4f, 0.2f, 0.85f);
                     s_i.Crown(p, Color.Lerp(c, Color.white, 0.4f), 12, 1.6f, 8.5f, 0.17f, 0.95f);
                     for (int i = 0; i < N(8); i++) E(s_i._puffs, p + Random.insideUnitSphere * 0.5f, Random.insideUnitSphere * 2.4f, 2f, 0.55f, Color.Lerp(c, Color.white, 0.6f).Alpha(0.5f));
@@ -161,7 +169,7 @@ namespace SplashClash
                     s_i._later.Add(new Later { at = Time.time + 0.08f, pos = flat, c = Color.white, r = 2.4f });
                     break;
                 default:
-                    s_i.AddDome(p, 4.3f, 0.5f, Color.Lerp(c, Color.white, 0.2f));
+                    s_i.AddDome(p, 4.3f, 0.5f, Clear(c)); s_i.Crown(p + Vector3.up * 0.9f, 9.5f, 0.75f, c); s_i.Crown(p + Vector3.up * 2f, 6.5f, 0.95f, Color.white); s_i.Crown(p + Vector3.up * 0.4f, 5.5f, 0.45f, c);
                     s_i.AddDome(p, 2.4f, 0.3f, Color.white);
                     s_i.Crown(p, c, 46, 7.4f, 8f, 0.3f, 1.05f);
                     s_i.Crown(p, Color.Lerp(c, Color.white, 0.45f), 22, 2.4f, 11f, 0.24f, 1.25f);
@@ -176,9 +184,10 @@ namespace SplashClash
             }
         }
 
-        public static void Splat(Vector3 p, Vector3 n, Color c, int count, float scale)
+        public static void Splat(Vector3 p, Vector3 n, Color c, int count, float scale, bool crown = true)
         {
             if (Off) return;
+            if (crown) s_i.Crown(p + n * 0.06f * scale, Random.Range(0.42f, 0.6f) * scale * scale, 0.24f * scale, c);
             for (int i = 0; i < N(count); i++) E(s_i._drops, p + n * 0.05f, (n + Random.insideUnitSphere * 0.9f) * Random.Range(1.5f, 3.6f) * scale, Random.Range(0.05f, 0.11f) * scale, 0.35f, Mix(c));
         }
 
@@ -202,6 +211,7 @@ namespace SplashClash
             {
                 Vector3 d = Quaternion.Euler(Random.Range(-8f, 14f), Random.Range(-60f, 60f), 0f) * Vector3.forward;
                 d = Quaternion.LookRotation(dir) * d;
+                if (i % 6 == 0) s_i.Crown(p + d * range * 0.35f, 1.7f, 0.34f, c);
                 E(s_i._drops, p + d * 0.5f, d * range * Random.Range(2f, 3.4f), Random.Range(0.1f, 0.22f), 0.32f, Mix(c));
                 if (i % 3 == 0) E(s_i._puffs, p + d * 0.7f, d * range * 1.8f, 1.3f, 0.35f, Color.Lerp(c, Color.white, 0.6f).Alpha(0.5f));
             }

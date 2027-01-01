@@ -30,12 +30,18 @@ namespace SplashClash
         {
             // Computed from the body instead of the animated hand, so every throw of a size leaves from the same place.
             float r = Balloon.visualRadius;
-            Vector3 local = r > 0.22f ? new Vector3(0f, 1.32f + r * 1.1f, 0.25f) : new Vector3(0.3f, 1.4f, 0.25f);
-            Vector3 chest = P.transform.position + Vector3.up * 1.2f, h = P.transform.TransformPoint(local);
+            Vector3 local = r > 0.22f ? new Vector3(0f, 1.52f + r * 1.1f, 0.25f) : new Vector3(0.3f, 1.55f, 0.25f);
+            Vector3 chest = P.transform.position + Vector3.up * CharacterRig.ChestHeight, h = P.transform.TransformPoint(local);
             RaycastHit hit;
             Vector3 d = h - chest;
             if (Physics.SphereCast(chest, Mathf.Min(0.15f, r), d.normalized, out hit, d.magnitude, Layers.SolidMask, QueryTriggerInteraction.Ignore)) return chest;
             return h;
+        }
+
+        public override void Shot(out Vector3 from, out float speed, out float gravity)
+        {
+            if (GunOut) { base.Shot(out from, out speed, out gravity); return; }
+            var b = Balloon; from = Hand(); gravity = b.gravityScale; speed = Mathf.Lerp(b.minLaunchSpeed, b.maxLaunchSpeed, Charging ? Charge : b.quickThrowCharge);
         }
 
         public Vector3 LaunchVelocity(Vector3 from, float charge)
@@ -114,7 +120,7 @@ namespace SplashClash
             _party = 0.07f;
             var b = GameConfig.Active.Balloon(BalloonSize.Small);
             int i = C.ability.count - _partyLeft--;
-            Vector3 from = P.transform.TransformPoint(new Vector3(0f, 1.55f, 0.3f)), d = P.AimPoint - P.transform.position; d.y = 0f;
+            Vector3 from = P.transform.TransformPoint(new Vector3(0f, 1.7f, 0.3f)), d = P.AimPoint - P.transform.position; d.y = 0f;
             float dist = Mathf.Clamp(d.magnitude, 5f, 13f) * (i % 2 == 0 ? 0.78f : 1.12f);
             float yaw = Mathf.Lerp(-0.5f, 0.5f, i / Mathf.Max(1f, C.ability.count - 1f)) * C.primary.spread;
             Vector3 target = P.transform.position + Quaternion.AngleAxis(yaw, Vector3.up) * (d.sqrMagnitude > 0.1f ? d.normalized : P.transform.forward) * dist;

@@ -28,8 +28,9 @@ Shader "SplashClash/Bubble"
                 Light l = GetMainLight();
                 half spec = pow(saturate(dot(n, normalize(l.direction + v))), 90);
                 half holes = _Break > 0 ? smoothstep(_Break - 0.15, _Break + 0.1, SCNoise(i.os.xy * 6 + i.os.z * 6)) : 1;
-                half a = saturate(_Fill + f * 0.9) * _Color.a * holes + spec * holes * _Color.a;
-                return half4(_Color.rgb * (0.85 + 0.4 * f) + f * 0.35 + spec, saturate(a));
+                half a = saturate(_Fill + f * 0.9 + (_Break > 0 ? 0.25 * smoothstep(0.55, 0.8, SCNoise(i.os.xz * 9 + i.os.y * 11)) : 0)) * _Color.a * holes + spec * holes * _Color.a;
+                half3 sky = SCSky(reflect(-v, n));
+                return half4(lerp(_Color.rgb * (0.75 + 0.4 * f), sky, 0.25 + 0.4 * f) + spec, saturate(a));
             }
             ENDHLSL }
     }

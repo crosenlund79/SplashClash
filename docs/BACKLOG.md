@@ -11,3 +11,6 @@ Findings recorded during approved work. An entry here is never permission to imp
 | 2026-12-31 | Overtime or sudden splash for tied matches | Seen in Free-for-All simulations |
 | 2026-12-31 | Fade out large objects between camera and player | Camp water tower and cabins crowd the view |
 | 2026-12-31 | Occasional bot standing still over 9 s in Summer Camp | 3 cases in 36 simulated matches |
+| 2027-01-01 | Leaves read a little dark and chunky up close | Art polish after M003 |
+| 2027-01-01 | The camera still gets crowded by large props (sprinkler arch, trees by the fence, bandstand roof) | See the fade-out entry above |
+| 2027-01-01 | `-scPlaytest` needs the only focused game window; run it alone | Simulated keys |

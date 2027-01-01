@@ -133,13 +133,14 @@ namespace SplashClash
             Vector3 v = AimVelocity(m, speed, w.gravityScale);
             for (int i = 0; i < w.projectiles; i++)
             {
-                float yaw = w.projectiles > 1 ? Mathf.Lerp(-0.5f, 0.5f, (i + Random.value) / w.projectiles) * w.spread : Random.Range(-0.5f, 0.5f) * w.spread;
-                float pitch = w.projectiles > 1 ? Random.Range(-4f, 6f) : Random.Range(-0.2f, 0.2f) * w.spread;
-                World.Bolts.Fire(P, w, m, Fan(v, yaw, pitch) * (w.projectiles > 1 ? Random.Range(0.8f, 1.08f) : Random.Range(0.97f, 1.03f)), Gun.boltSize * (Gun.levels != null ? 0.6f + 0.5f * power : 1f), 1f, Gun.levels != null);
+                bool hose = Gun.water == WaterStyle.Stream;
+                float yaw = w.projectiles > 1 ? Mathf.Lerp(-0.5f, 0.5f, (i + Random.value) / w.projectiles) * w.spread : (hose ? 0.5f * Wander(0f) : Random.Range(-0.5f, 0.5f)) * w.spread;
+                float pitch = w.projectiles > 1 ? Random.Range(-4f, 6f) : (hose ? 0.2f * Wander(31f) : Random.Range(-0.2f, 0.2f)) * w.spread;
+                World.Bolts.Fire(P, w, m, Fan(v, yaw, pitch) * (w.projectiles > 1 ? Random.Range(0.8f, 1.08f) : hose ? 1f : Random.Range(0.97f, 1.03f)), Gun.boltSize * (Gun.levels != null ? 0.6f + 0.5f * power : 1f), 1f, Gun.water);
             }
             RecoilAmount = Mathf.Max(RecoilAmount, Gun.recoil * (Gun.levels != null ? 0.4f + 0.6f * power : 1f));
             if (Gun.push > 0f) P.Motor.AddPush(-P.transform.forward * Gun.push * power);
-            FxManager.Muzzle(P.Rig.Muzzle.position, fwd, Palette.TeamLight[P.Team], Gun.mode == GunMode.Stream ? 0.25f : power);
+            FxManager.Muzzle(P.Rig.Muzzle.position, fwd, P.Team, Gun.water, Gun.mode == GunMode.Stream ? 0.3f : power);
             if (_shotSound <= 0f)
             {
                 _shotSound = Mathf.Min(0.09f, w.interval * 0.9f);
@@ -167,7 +168,7 @@ namespace SplashClash
         public virtual void Animate(CharacterAnimator a, float dt)
         {
             RecoilAmount = Mathf.MoveTowards(RecoilAmount, 0f, dt * 6f);
-            a.Recoil = RecoilAmount;
+            a.Recoil = RecoilAmount; a.Aiming = Firing || Pressure > 0f || FiredThisFrame || RecoilAmount > 0.1f;
             a.Bomber = P.Class.id == ClassId.Bomber && !GunOut;
             a.Swap = _swap > 0f ? Mathf.Sin(Mathf.Clamp01(_swap / SwapTime) * Mathf.PI) : 0f;
             a.Reload = GunOut && _reload > 0f ? ReloadShare : -1f;
@@ -188,12 +189,24 @@ namespace SplashClash
             return true;
         }
 
-        /// <summary>Muzzle position, pulled back to the chest when the barrel pokes through a wall.</summary>
+        /// <summary>Slow drift between -1 and 1 that belongs to this shooter.</summary>
+        protected float Wander(float lane) { return Mathf.Clamp((Mathf.PerlinNoise(Time.time * 2.6f + P.Id * 13.7f, lane + 0.5f) - 0.5f) * 2.7f, -1f, 1f); }
+
+        /// <summary>Nozzle position. When the barrel pokes through something solid, the water starts just in front of that surface, on the shooter's side.</summary>
         protected Vector3 MuzzlePosition()
         {
-            Vector3 root = P.transform.position, chest = root + Vector3.up * 1.05f, m = P.Rig.Muzzle.position;
+            Vector3 root = P.transform.position, chest = root + Vector3.up * CharacterRig.ChestHeight, m = P.Rig.Muzzle.position;
             // The rendered arm lags a frame; anchor the shot to where the body is now.
-            return Physics.Linecast(chest, m, Layers.SolidMask, QueryTriggerInteraction.Ignore) ? chest : m;
+            RaycastHit h;
+            if (!Physics.Linecast(chest, m, out h, Layers.SolidMask, QueryTriggerInteraction.Ignore)) return m;
+            return chest + (m - chest).normalized * Mathf.Max(0f, h.distance - 0.24f);
+        }
+
+        /// <summary>Start, speed and gravity of the next shot, for the crosshair.</summary>
+        public virtual void Shot(out Vector3 from, out float speed, out float gravity)
+        {
+            var w = GunOut ? Gun.shot : C.primary; from = MuzzlePosition(); gravity = w.gravityScale;
+            speed = GunOut && Gun.mode == GunMode.Pressure ? Mathf.Lerp(Gun.minSpeed, w.speed, Mathf.Max(0.5f, Pressure)) : w.speed;
         }
 
         protected Vector3 AimVelocity(Vector3 from, float speed, float gravityScale)

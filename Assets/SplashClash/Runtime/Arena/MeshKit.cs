@@ -3,13 +3,13 @@ using UnityEngine;
 
 namespace SplashClash
 {
-    public enum Pattern { Plain, Wood, Grass, Patio, Pool, Stripes, Foliage, Brick, Dirt, Shingle }
+    public enum Pattern { Plain, Wood, Grass, Patio, Pool, Stripes, Foliage, Brick, Dirt, Shingle, Camo, Cloth, Hair, Skin, Tank, Siding, Bark, Planks, Rubber }
 
     /// <summary>
     /// Collects coloured primitives into one mesh. Colour lives in the vertices (alpha = gloss) and the surface pattern in uv.x,
     /// so whole props and arena sections render with a single material.
     /// </summary>
-    public sealed class MeshKit
+    public sealed partial class MeshKit
     {
         readonly List<Vector3> _v = new List<Vector3>();
         readonly List<Vector3> _n = new List<Vector3>();
@@ -217,7 +217,7 @@ namespace SplashClash
             return this;
         }
 
-        /// <summary>Orients the triangles added since Begin so they agree with the vertex normals.</summary>
+        /// <summary>Orients the triangles added since Begin so they agree with the vertex normals, then lays out pattern coordinates.</summary>
         void FixWinding()
         {
             for (int i = _t.Count - 3; i >= 0 && _t[i] >= _start; i -= 3)
@@ -225,6 +225,7 @@ namespace SplashClash
                 int a = _t[i], b = _t[i + 1], c = _t[i + 2];
                 if (Vector3.Dot(Vector3.Cross(_v[b] - _v[a], _v[c] - _v[a]), _n[a] + _n[b] + _n[c]) < 0f) { _t[i + 1] = c; _t[i + 2] = b; }
             }
+            PatternCoordinates();
         }
 
         public Mesh Build(string name)

@@ -160,18 +160,22 @@ namespace SplashClash
     {
         public float Charge, Reload, Ammo = -1f, GunReload = -1f, Heat, Spread; public bool OnEnemy, InRange = true; public Color Team = Color.white;
         public readonly float[] From = new float[4]; public readonly float[] FromLife = new float[4]; public Color[] FromColor = new Color[4];
-        HitTier _tier; float _life, _soaked; Color _mark = Color.white;
+        HitTier _tier; float _life, _soaked, _target, _targetShown, _targetLife, _bump, _tick;
+        /// <summary>Where the shot would stop when something stands between the nozzle and the crosshair, in panel space.</summary>
+        public Vector2 Blocked; public bool IsBlocked;
         public Crosshair() { style.position = Position.Absolute; style.left = 0; style.right = 0; style.top = 0; style.bottom = 0; pickingMode = PickingMode.Ignore; generateVisualContent += Draw; }
 
-        public void Mark(HitTier t, float heat, bool soaked)
+        /// <param name="wet">How soaked the target is now, 0..1. Shown next to the crosshair in the same frame.</param>
+        public void Mark(HitTier t, float heat, bool soaked, float wet)
         {
+            _target = wet; if (_targetLife <= 0f) _targetShown = Mathf.Max(0f, wet - 0.1f); _targetLife = 2.4f; _bump = Mathf.Max(_bump, t == HitTier.Light ? 0.35f : 1f); _tick = 1f;
             // A weaker hit never hides a stronger marker that is still on screen.
             if (soaked) _soaked = 1f;
             if (t < _tier && _life > 0.35f) return;
             _tier = t; _life = 1f; Heat = heat;
         }
 
-        public void Step(float dt) { _life = Mathf.Max(0f, _life - dt * (_tier == HitTier.Power ? 1.9f : _tier == HitTier.Light ? 5f : 3.2f)); _soaked = Mathf.Max(0f, _soaked - dt * 1.6f); if (_life <= 0f) Heat = Mathf.MoveTowards(Heat, 0f, dt * 2f); }
+        public void Step(float dt) { _targetLife = Mathf.Max(0f, _targetLife - dt); _targetShown = Mathf.Lerp(_targetShown, _target, 1f - Mathf.Exp(-16f * dt)); _bump = Mathf.Max(0f, _bump - dt * 5f); _tick = Mathf.Max(0f, _tick - dt * 9f); _life = Mathf.Max(0f, _life - dt * (_tier == HitTier.Power ? 1.9f : _tier == HitTier.Light ? 5f : 3.2f)); _soaked = Mathf.Max(0f, _soaked - dt * 1.6f); if (_life <= 0f) Heat = Mathf.MoveTowards(Heat, 0f, dt * 2f); }
 
         void Draw(MeshGenerationContext ctx)
         {
@@ -196,6 +200,17 @@ namespace SplashClash
                 Arc(p, c, 46f, 0f, 360f, 11f, Palette.Ink.Alpha(0.5f));
                 Arc(p, c, 46f, -90f, -90f + 359.9f * Charge, 7f, Charge >= 1f ? (Mathf.Sin(Time.unscaledTime * 24f) > 0f ? Color.white : Palette.Sunny) : Color.Lerp(Team, Palette.Sunny, Charge));
             }
+            if (IsBlocked)
+            {
+                // A crossed-out drop where the water would really end up.
+                for (int pass = 0; pass < 2; pass++) { p.strokeColor = pass == 0 ? Palette.Ink.Alpha(0.6f) : Palette.Danger; p.lineWidth = pass == 0 ? 7f : 3.5f; p.BeginPath(); p.Arc(Blocked, 11f, 0f, 360f); p.Stroke(); p.BeginPath(); p.MoveTo(Blocked + new Vector2(-7.5f, 7.5f)); p.LineTo(Blocked + new Vector2(7.5f, -7.5f)); p.Stroke(); }
+            }
+            if (_targetLife > 0f)
+            {
+                // Wetness of whoever was hit last, mirrored to the ammo arc.
+                float a = Mathf.Clamp01(_targetLife * 2f), r = 62f + _bump * 5f; Color wet = Color.Lerp(Color.Lerp(Palette.Water, Palette.Sunny, Mathf.Clamp01(_targetShown * 2f)), Palette.Danger, Mathf.Clamp01(_targetShown * 2f - 1f));
+                Arc(p, c, r, 146f, 214f, 10f + _bump * 3f, Palette.Ink.Alpha(0.5f * a)); if (_targetShown > 0.01f) Arc(p, c, r, 146f, 146f + 68f * Mathf.Clamp01(_targetShown), 6.5f + _bump * 3f, Color.Lerp(wet, Color.white, _bump * 0.6f).Alpha(a));
+            }
             if (_life > 0f) Marker(p, c);
             if (_soaked > 0f) { float k = 1f - _soaked; p.lineWidth = 6f * _soaked + 1f; p.strokeColor = Palette.Sunny.Alpha(_soaked); p.BeginPath(); p.Arc(c, 34f + 60f * (1f - (1f - k) * (1f - k)), 0f, 360f); p.Stroke(); }
             for (int i = 0; i < 4; i++) if (FromLife[i] > 0f) Arc(p, c, 170f, From[i] - 90f - 16f, From[i] - 90f + 16f, 14f, FromColor[i].Alpha(Mathf.Clamp01(FromLife[i])));
@@ -208,11 +223,11 @@ namespace SplashClash
             {
                 case HitTier.Light:
                     // Dots that close into a ring while the stream stays on target.
-                    p.fillColor = Color.white.Alpha(a); for (int i = 0; i < 4; i++) { float t = (45f + i * 90f) * Mathf.Deg2Rad; VectorIcon.Circle(p, c + new Vector2(Mathf.Cos(t), Mathf.Sin(t)) * (22f + open * 4f), 3f + 1.5f * Heat); }
-                    if (Heat > 0.15f) Arc(p, c, 30f, -90f, -90f + 359.9f * Heat, 3.5f, Palette.Water.Alpha(0.9f * a)); break;
+                    for (int pass = 0; pass < 2; pass++) { p.fillColor = pass == 0 ? Palette.Ink.Alpha(0.5f * a) : Color.white.Alpha(a); for (int i = 0; i < 4; i++) { float t = (45f + i * 90f) * Mathf.Deg2Rad; VectorIcon.Circle(p, c + new Vector2(Mathf.Cos(t), Mathf.Sin(t)) * (23f + open * 4f + _tick * 4f), (pass == 0 ? 2f : 0f) + 4f + 1.8f * Heat + _tick * 2f); } }
+                    if (Heat > 0.15f) Arc(p, c, 34f, -90f, -90f + 359.9f * Heat, 4.5f, Palette.Water.Alpha(0.9f * a)); break;
                 case HitTier.Indirect:
-                    for (int i = 0; i < 4; i++) Arc(p, c, 25f + open * 8f, 45f + i * 90f - 17f, 45f + i * 90f + 17f, 4.5f, Color.white.Alpha(0.9f * a)); break;
-                case HitTier.Direct: Cross(p, c, 16f + open * 11f, 14f, 5.5f, Color.white.Alpha(a)); break;
+                    for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) Arc(p, c, 27f + open * 10f, 45f + i * 90f - 20f, 45f + i * 90f + 20f, pass == 0 ? 9f : 5.5f, pass == 0 ? Palette.Ink.Alpha(0.45f * a) : Palette.Water.Alpha(a)); break;
+                case HitTier.Direct: Cross(p, c, 17f + open * 12f, 17f, 10f, Palette.Ink.Alpha(0.5f * a)); Cross(p, c, 17f + open * 12f, 17f, 6.5f, Color.white.Alpha(a)); break;
                 default:
                     Cross(p, c, 22f + open * 16f, 20f, 9.5f, Palette.Ink.Alpha(0.5f * a)); Cross(p, c, 22f + open * 16f, 20f, 7f, Palette.Sunny.Alpha(a));
                     for (int i = 0; i < 4; i++) { float t = i * 90f * Mathf.Deg2Rad; var d = new Vector2(Mathf.Cos(t), Mathf.Sin(t)); p.strokeColor = Color.white.Alpha(a); p.lineWidth = 4.5f; p.lineCap = LineCap.Round; p.BeginPath(); p.MoveTo(c + d * (38f + open * 22f)); p.LineTo(c + d * (47f + open * 26f)); p.Stroke(); } break;

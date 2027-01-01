@@ -59,7 +59,7 @@ namespace SplashClash
             var cfg = GameConfig.Active;
             Setup = setup; Difficulty = difficulty; Demo = demo; Length = setup.seconds;
             World.Arena.Assign(setup.Solo ? 0 : setup.teams);
-            Shader.SetGlobalFloat("_SCManySides", setup.Sides > 3 ? 1f : 0f);
+            Shader.SetGlobalFloat("_SCManySides", setup.Sides > 3 ? 1f : 0f); Shader.SetGlobalFloat("_SCTeamTint", setup.mode == GameMode.SplashBattle ? 1f : 0.3f);
             if (setup.mode == GameMode.KingOfTheSplash) { World.Zone = SplashZone.Create(transform); World.Zone.Begin(); }
             int id = 0, shift = UnityEngine.Random.Range(0, s_names.Length);
             for (int team = 0; team < setup.Sides; team++)
@@ -142,7 +142,7 @@ namespace SplashClash
         public void BeginSandbox(ICommandSource human, ClassId cls, GunId gun = GunId.RapidBlaster)
         {
             Clear();
-            Setup = new MatchSetup { cls = cls, gun = gun, arena = World.Arena.Id }; Length = Setup.seconds; World.Arena.Assign(3); Shader.SetGlobalFloat("_SCManySides", 0f);
+            Setup = new MatchSetup { cls = cls, gun = gun, arena = World.Arena.Id }; Length = Setup.seconds; World.Arena.Assign(3); Shader.SetGlobalFloat("_SCTeamTint", 1f); Shader.SetGlobalFloat("_SCManySides", 0f);
             Difficulty = GameConfig.Active.difficulties[1]; Demo = false;
             Human = Add(0, 0, cls, 1, "You", gun); Human.IsHuman = true; Human.Source = human;
             Human.SpawnPoint = World.Arena.SpawnPosition(0, 1);

@@ -27,8 +27,8 @@ namespace SplashClash
 
         public static bool TryStart(GameApp app)
         {
-            string sim = Arg("-scSim"), cap = Arg("-scCapture"), clip = Arg("-scClip"), test = Arg("-scPlaytest"), perf = Arg("-scPerf"), combat = Arg("-scCombat"), thumbs = Arg("-scThumbs"), tour = Arg("-scTour");
-            if (sim == null && cap == null && clip == null && test == null && perf == null && combat == null && thumbs == null && tour == null) return false;
+            string sim = Arg("-scSim"), cap = Arg("-scCapture"), clip = Arg("-scClip"), test = Arg("-scPlaytest"), perf = Arg("-scPerf"), combat = Arg("-scCombat"), thumbs = Arg("-scThumbs"), tour = Arg("-scTour"), studio = Arg("-scStudio");
+            if (sim == null && cap == null && clip == null && test == null && perf == null && combat == null && thumbs == null && tour == null && studio == null) return false;
             Active = true; var d = app.gameObject.AddComponent<AutomationDriver>(); d._app = app; d._out = Arg("-scOut") ?? "sc-report.txt";
             Application.logMessageReceived += (m, s, t) => { if (t == LogType.Error || t == LogType.Exception || t == LogType.Assert) { d._errors++; if (d._errors < 12) d._log.AppendLine("ERROR " + m + " | " + s.Replace('\n', ' ')); } };
             if (sim != null) d.StartCoroutine(d.Guard(d.Sim(int.Parse(sim))));
@@ -36,6 +36,7 @@ namespace SplashClash
             else if (combat != null) d.StartCoroutine(d.Guard(d.Combat()));
             else if (thumbs != null) d.StartCoroutine(d.Guard(d.Thumbs(thumbs)));
             else if (tour != null) d.StartCoroutine(d.Guard(d.Tour(tour)));
+            else if (studio != null) d.StartCoroutine(d.Guard(d.Studio(studio)));
             else if (perf != null) d.StartCoroutine(d.Guard(d.Perf()));
             else if (cap != null) d.StartCoroutine(d.Guard(d.Capture(cap)));
             else d.StartCoroutine(d.Guard(d.Clip(clip)));
@@ -60,7 +61,7 @@ namespace SplashClash
 
         IEnumerator Sim(int matches)
         {
-            World.Headless = true; Time.captureDeltaTime = 1f / 30f; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
+            World.Headless = true; _app.PreviewVisible(false); foreach (var c in FindObjectsByType<Camera>()) c.enabled = false; Time.captureDeltaTime = 1f / 30f; QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;
             string seed = Arg("-scSeed"); if (seed != null) UnityEngine.Random.InitState(int.Parse(seed)); int diff = int.Parse(Arg("-scDiff") ?? "1"); string len = Arg("-scLen"); if (len != null) GameConfig.Active.match.matchSeconds = float.Parse(len);
             var setup = SetupFromArgs(); _app.LoadArena(setup.arena); bool ground = setup.mode == GameMode.SplashBattle;
             var cls = new float[3, 9]; var wins = new int[Teams.Max]; var recount = new int[Teams.Max + 1]; var guns = new float[5, 4]; float lead = 0f; int changes = 0; int still = 0, longRag = 0, stuckBots = 0; var sizes = new int[4];
@@ -169,6 +170,53 @@ namespace SplashClash
                 UnityEngine.Random.InitState(4 + a); _app.LoadArena((ArenaId)a); World.Match.Begin(null, new MatchSetup { arena = (ArenaId)a }, 0, _app.Difficulty, true); yield return S(22f);
                 Fixed(s_views[a].Item1, s_views[a].Item2, s_views[a].Item3); yield return S(0.1f); yield return Shot("Arena_" + a);
             }
+        }
+
+        /// <summary>Close-ups for judging the look: characters, guns in action at several ranges, impacts, and eye-level views of the arenas. -scPart picks one set.</summary>
+        IEnumerator Studio(string dir)
+        {
+            _dir = dir; Directory.CreateDirectory(dir); Time.captureDeltaTime = 1f / 60f; UnityEngine.Random.InitState(5); string part = Arg("-scPart") ?? "cgwa";
+            System.Action lab = () => { if (World.Arena.Id != ArenaId.BackyardBlitz) _app.LoadArena(ArenaId.BackyardBlitz); _app.StartLab(ClassId.Sprayer); ImpactLog.Enabled = false; _app.Dev.HideLabHint(); _app.Ui.SetVisible(false); };
+            if (part.Contains("c"))
+            {
+                lab(); yield return S(0.4f); World.FreezeAi = true; var l = World.Match.Participants; Vector3 c = new Vector3(0f, 0.05f, 18.2f);
+                for (int i = 0; i < 3; i++) { l[i].SetClass(GameConfig.Active.Class((ClassId)i)); l[i].SpawnPoint = c + Vector3.right * (i - 1) * 1.5f; l[i].SpawnYaw = 180f; l[i].Spawn(false); l[i].Source = new Hold { Size = i + 1, Aim = l[i].SpawnPoint + new Vector3(0f, 1.2f, -9f) }; }
+                yield return S(1.2f); Vector3 m = c + Vector3.up * 0.95f;
+                Fixed(m + new Vector3(0f, 0.5f, -4.2f), m, 46f); yield return S(0.1f); yield return Shot("c_front"); Fixed(m + new Vector3(0f, 0.9f, 4.2f), m, 46f); yield return S(0.1f); yield return Shot("c_back"); Fixed(m + new Vector3(-3.6f, 0.5f, -2.2f), m, 46f); yield return S(0.1f); yield return Shot("c_side");
+                for (int i = 0; i < 3; i++) { Vector3 h = l[i].SpawnPoint + Vector3.up * 1.3f; Fixed(h + new Vector3(0.5f, 0.15f, -1.7f), h, 40f); yield return S(0.1f); yield return Shot("c_face_" + i); Fixed(h + new Vector3(0.9f, 0.3f, 1.6f), h - Vector3.up * 0.1f, 44f); yield return S(0.1f); yield return Shot("c_pack_" + i); }
+                World.FreezeAi = false;
+            }
+            if (part.Contains("g"))
+                for (int g = 0; g < 5; g++)
+                {
+                    lab(); World.Match.BeginSandbox(null, (ClassId)(g % 3), (GunId)g); ImpactLog.Enabled = false; yield return S(0.3f); World.UnlimitedWater = true; World.NoSoak = true;
+                    var me = World.Match.Human; var d = World.Match.Participants[2]; var s = new Shooter { Slot = 1 }; me.Source = s; float range = new[] { 7f, 5f, 9f, 11f, 6f }[g]; { Vector3 a0 = new Vector3(-range * 0.5f, 0.05f, 17f), b0 = new Vector3(range * 0.5f, 0.05f, 17f); d.SpawnPoint = b0; d.Spawn(false); me.Motor.Teleport(a0, 90f); me.Motor.Controller.enabled = true; }
+                    for (float t = 0f; t < 1.6f; t += Time.deltaTime) { s.Aim = d.Chest; s.Fire = t > 0.7f; yield return null; }
+                    Vector3 f = (d.Position - me.Position).normalized, side = -Vector3.Cross(Vector3.up, f), mid = (me.Position + d.Position) * 0.5f;
+                    _app.Camera.Follow(me); _app.Ui.SetVisible(true); for (int i = 0; i < 24; i++) { s.Aim = d.Chest; LookAt(d.Chest); yield return null; } yield return Shot("g" + g + "_play");
+                    _app.Ui.SetVisible(false); Fixed(mid + side * range * 0.75f + Vector3.up * 1.5f, mid + Vector3.up * 1f, 54f); for (int i = 0; i < 12; i++) { s.Aim = d.Chest; yield return null; } yield return Shot("g" + g + "_side");
+                    Fixed(me.Position + f * 0.75f + side * 1.7f + Vector3.up * 1.45f, me.Position + f * 0.45f + Vector3.up * 1.15f, 50f); for (int i = 0; i < 12; i++) { s.Aim = d.Chest; yield return null; } yield return Shot("g" + g + "_gun");
+                    Fixed(d.Position - f * 2f + side * 1.9f + Vector3.up * 1.5f, d.Position + Vector3.up * 1.1f, 50f); for (int i = 0; i < 12; i++) { s.Aim = d.Chest; yield return null; } yield return Shot("g" + g + "_hit"); World.UnlimitedWater = false; World.NoSoak = false;
+                }
+            if (part.Contains("u"))
+            {
+                _app.ToMenu(); yield return S(3f); yield return Shot("u_main"); _app.Ui.Show(GameUi.Screen.Classes); yield return S(1f); yield return Shot("u_gear"); _app.Ui.PickForCapture(1); yield return S(0.8f); yield return Shot("u_gear1"); _app.Ui.Show(GameUi.Screen.Setup); yield return S(0.4f); yield return Shot("u_setup");
+                _app.SourceOverride = p => new BotBrain(p, GameConfig.Active.difficulties[2]); _app.StartMatch(new MatchSetup { arena = ArenaId.BackyardBlitz, mode = GameMode.SplashBattle, cls = ClassId.Sprayer, gun = GunId.TankRifle, seconds = 90f });
+                for (int i = 0; i < 8; i++) { for (float t = 0f; t < (i == 0 ? 7f : 3.1f); t += Time.deltaTime) { Steer(); yield return null; } yield return Shot("u_play" + i); } _app.SourceOverride = null;
+            }
+            if (part.Contains("w"))
+                for (int b = 0; b < 4; b++)
+                {
+                    lab(); yield return S(0.4f); var d = World.Match.Participants[2]; d.SpawnPoint = new Vector3(-1f, 0.05f, 17f); d.SpawnYaw = 90f; d.Spawn(false); yield return S(0.5f); Vector3 at = d.Position; Fixed(at + new Vector3(0.6f, 1.7f, 5.4f), at + new Vector3(0.3f, 1.1f, 0f), 54f); DevMenu.Bench(d, (BalloonSize)b, new[] { 20f, 18f, 16f, 13f }[b], HitRegion.Torso, 0f, 0f, false);
+                    for (int i = 0; i < 90 && d.Soak <= 0f && d.State == Participant.LifeState.Active; i++) yield return null; yield return S(0.05f); yield return Shot("w" + b + "_a"); yield return S(0.12f); yield return Shot("w" + b + "_b"); yield return S(0.25f); yield return Shot("w" + b + "_c");
+                }
+            if (part.Contains("a"))
+                for (int a = 0; a < 3; a++)
+                {
+                    _app.Ui.SetVisible(false); _app.LoadArena((ArenaId)a); World.Match.Begin(null, new MatchSetup { arena = (ArenaId)a }, 0, _app.Difficulty, true); yield return S(9f); float r = World.Arena.Radius; System.Func<float, float, float, Vector3> P = (deg, d, y) => Quaternion.Euler(0f, deg, 0f) * Vector3.forward * d + Vector3.up * y;
+                    Fixed(P(6f, r * 0.82f, 1.9f), Vector3.up * 1.6f, 62f); yield return S(0.1f); yield return Shot("a" + a + "_base"); Fixed(P(60f, r * 0.33f, 2f), P(60f, r, 1.6f), 64f); yield return S(0.1f); yield return Shot("a" + a + "_flank"); Fixed(P(200f, r * 0.45f, 1.9f), P(238f, r, 1.5f), 64f); yield return S(0.1f); yield return Shot("a" + a + "_edge"); Fixed(P(-30f, r * 0.85f, 1.8f), P(150f, r, 2.6f), 64f); yield return S(0.1f); yield return Shot("a" + a + "_far");
+                    Fixed(new Vector3(r * 0.95f, r, -r * 1.05f), new Vector3(0f, -1.5f, 0f), 52f); yield return S(0.1f); yield return Shot("a" + a + "_over");
+                }
         }
 
         IEnumerator Tour(string dir)

@@ -55,7 +55,7 @@ namespace SplashClash
 
         float _sinceSoaked = 99f, _stateTimer, _staggerCooldown, _dripTimer, _refillSound;
         Participant _knockedBy;
-        float _bowlCooldown, _faceTimer, _sinceStream = 9f, _drySince, _swish, _shakeWait;
+        float _flash, _bowlCooldown, _faceTimer, _sinceStream = 9f, _drySince, _swish, _shakeWait;
         readonly float[] _regionWet = new float[4];
         /// <summary>Rises while a stream stays on this character.</summary>
         public float StreamHeat { get; private set; }
@@ -68,7 +68,7 @@ namespace SplashClash
         static MatchConfig Rules { get { return GameConfig.Active.match; } }
 
         public Vector3 Position { get { return Ragdoll.Active ? Ragdoll.PelvisPosition - Vector3.up * 0.5f : transform.position; } }
-        public Vector3 Chest { get { return Rig[CharacterRig.Bone.Chest].position + Vector3.up * 0.1f; } }
+        public Vector3 Chest { get { return Rig[CharacterRig.Bone.Chest].position + Vector3.up * 0.14f; } }
         public Vector3 Head { get { return Rig[CharacterRig.Bone.Head].position + Vector3.up * 0.2f; } }
         public Vector3 Velocity { get { return Ragdoll.Active ? Ragdoll.PelvisVelocity : Motor.Velocity; } }
         public bool InPlay { get { return State != LifeState.Soaked && State != LifeState.Out; } }
@@ -254,8 +254,11 @@ namespace SplashClash
             for (int i = 0; i < 4; i++)
             {
                 _regionWet[i] = Mathf.MoveTowards(_regionWet[i], 0f, dt * 0.09f);
+                if (i == 0) Rig.TankState(WaterShare);
+                if (_flash > 0f) Rig.Skins[i].SetColor(IdFlash, new Color(0.9f, 0.98f, 1f, Mathf.Clamp01(_flash - dt * 7f)));
                 Rig.Skins[i].SetFloat(IdWet, Mathf.Clamp01(Mathf.Max(all * 0.95f, _regionWet[i])));
             }
+            _flash = Mathf.Max(0f, _flash - dt * 7f);
             _dripTimer -= dt;
             if (State != LifeState.Out && all > 0.22f && _dripTimer <= 0f)
             {
@@ -279,7 +282,7 @@ namespace SplashClash
         /// <summary>Shows an expression for a moment. The dizzy ragdoll face always wins.</summary>
         public void Express(CharacterRig.Face f, float seconds) { if (Ragdoll.Active || World.Headless) return; Rig.SetFace(f); _faceTimer = seconds; }
 
-        static readonly int IdWet = Shader.PropertyToID("_Wet");
+        static readonly int IdWet = Shader.PropertyToID("_Wet"), IdFlash = Shader.PropertyToID("_Flash");
 
         void FixedUpdate() { if (Ragdoll != null) Ragdoll.FixedTick(Time.fixedDeltaTime, Impact); }
 
@@ -287,8 +290,8 @@ namespace SplashClash
         {
             if (Rig == null || Ragdoll.Active || State == LifeState.Out) return;
             Vector3 v = transform.InverseTransformDirection(Motor.Velocity);
-            Anim.LocalVelocity = v; Anim.VerticalSpeed = v.y; Anim.Grounded = Motor.Grounded || State == LifeState.Recovering;
-            Vector3 d = AimPoint - (transform.position + Vector3.up * 1.1f);
+            Anim.LocalVelocity = v; Anim.VerticalSpeed = v.y; Anim.Grounded = Motor.Grounded || State == LifeState.Recovering; Anim.Sprinting = Motor.Sprinting && v.z > 2f;
+            Vector3 d = AimPoint - (transform.position + Vector3.up * CharacterRig.ChestHeight);
             float pitch = -Mathf.Atan2(d.y, Mathf.Max(0.5f, new Vector2(d.x, d.z).magnitude)) * Mathf.Rad2Deg;
             Anim.AimPitch = Mathf.Lerp(Anim.AimPitch, Mathf.Clamp(pitch, -60f, 55f), 1f - Mathf.Exp(-18f * Time.deltaTime));
             Equipment.Animate(Anim, Time.deltaTime);
@@ -348,11 +351,12 @@ namespace SplashClash
         /// <summary>Local wet patch, struck body part and face.</summary>
         void React(in HitInfo h, in ImpactResult r)
         {
-            float add = h.kind == HitKind.Stream ? 0.07f : h.kind == HitKind.Splash ? 0.3f : 0.45f + 0.15f * (int)h.size;
+            _flash = Mathf.Max(_flash, h.kind == HitKind.Stream ? 0.35f : h.kind == HitKind.Splash ? 0.45f : 0.75f);
+            float add = h.kind == HitKind.Stream ? 0.1f : h.kind == HitKind.Splash ? 0.3f : 0.45f + 0.15f * (int)h.size;
             if (h.kind == HitKind.Splash || h.kind == HitKind.Blast) for (int i = 0; i < 4; i++) _regionWet[i] = Mathf.Min(1f, _regionWet[i] + add);
             else { _regionWet[(int)h.region] = Mathf.Min(1f, _regionWet[(int)h.region] + add); if (h.kind != HitKind.Stream) for (int i = 0; i < 4; i++) _regionWet[i] = Mathf.Min(1f, _regionWet[i] + add * 0.35f); }
             Vector3 dir = h.velocity.sqrMagnitude > 0.01f ? h.velocity.normalized : -transform.forward;
-            if (h.kind == HitKind.Stream) Anim.Struck(h.region, dir, h.point, 0.55f + StreamHeat * 0.9f);
+            if (h.kind == HitKind.Stream) { Anim.Struck(h.region, dir, h.point, 0.7f + StreamHeat * 0.9f); Anim.Spray(dir, StreamHeat); }
             else Anim.Struck(h.region, dir, h.point, 2.2f + Mathf.Min(9f, r.score * 0.28f));
             if (h.kind != HitKind.Stream || StreamHeat > 0.45f) Express(CharacterRig.Face.Shock, h.kind == HitKind.Stream ? 0.35f : 0.8f);
         }

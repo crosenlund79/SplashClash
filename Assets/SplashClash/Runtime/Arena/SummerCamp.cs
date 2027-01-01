@@ -10,13 +10,20 @@ namespace SplashClash
     {
         protected override ArenaId Id { get { return ArenaId.SummerCamp; } }
         protected override float Radius { get { return 25f; } }
-        static readonly Color Earth = new Color(0.80f, 0.66f, 0.49f), Pine = new Color(0.25f, 0.47f, 0.34f), Log = new Color(0.66f, 0.45f, 0.28f);
+        static readonly Color Earth = new Color(0.68f, 0.56f, 0.42f), PineGreen = new Color(0.25f, 0.42f, 0.25f), Log = new Color(0.56f, 0.42f, 0.30f);
+        protected override bool Lawn(Vector3 p)
+        {
+            float r = p.magnitude; if (r < 9.75f || Near(p, new Vector3(0f, 0f, 21.4f), 2.5f) || NearFlank(p, 15.6f, 3.9f) || (Mathf.Abs(p.x) < 1.7f && p.z < 21.5f)) return false;
+            return !(r > 17.9f && r < 19.9f) && !(r < 24.6f && r * Mathf.Sin((60f - Mathf.Abs(Mathf.Atan2(p.x, p.z) * Mathf.Rad2Deg)) * Mathf.Deg2Rad) < 1.25f);
+        }
+
 
         protected override void Layout()
         {
-            Ground(Earth, Pattern.Dirt, 9.6f, Color.Lerp(Palette.GrassLight, Pine, 0.24f));
+            Ground(Earth, Pattern.Dirt, 9.6f, Color.Lerp(Palette.GrassLight, PineGreen, 0.24f));
             WaterTower();
             Sectors(i => { Spawn(i, 21.4f); Trails(); Square(i); Hall(i); Bunk(i); Terrace(i); Fringe(i); });
+            PlantLawn(Color.Lerp(Palette.GrassLight, PineGreen, 0.24f));
             Boundary(30, 25.5f, 2.0f, Palisade);
             Surroundings();
             _arena.Zones.Add(new Arena.Zone(Vector3.zero, 4.6f));
@@ -197,23 +204,17 @@ namespace SplashClash
             if (i % 5 == 0) k.Cylinder(p + Vector3.up * 1.9f, 0.05f, 3.8f, Palette.WoodPale, 0.2f).Prism(p + q * new Vector3(0.62f, 3.45f, 0f), new[] { new Vector2(-0.6f, -0.32f), new Vector2(0.62f, -0.02f), new Vector2(-0.6f, 0.32f) }, 0.03f, new[] { Palette.Coral, Palette.Sunny, Palette.Sky, Palette.Mint, Palette.Lilac, Palette.White }[i / 5 % 6], 0.2f, Pattern.Plain, q);
         }
 
-        static void PineTree(MeshKit k, Vector3 p, float h, Color c)
-        {
-            k.Cylinder(p + Vector3.up * h * 0.12f, h * 0.045f, h * 0.24f, Palette.Trunk, 0.1f, Pattern.Wood, null, -1f, 8);
-            for (int l = 0; l < 4; l++) { float y = h * (0.16f + l * 0.2f), r = h * (0.27f - l * 0.052f); k.Lathe(p + Vector3.up * y, new[] { new Vector2(0f, 0.12f * h), new Vector2(r, 0f), new Vector2(r * 0.94f, 0.03f * h), new Vector2(0f, h * 0.32f) }, l % 2 == 0 ? c : Color.Lerp(c, Palette.HedgeLight, 0.22f), 0.04f, Pattern.Foliage, null, 10); }
-        }
-
         void Surroundings()
         {
             var k = _outside; var rnd = new System.Random(33); System.Func<float, float, float> R = (a, b) => a + (float)rnd.NextDouble() * (b - a);
-            for (int i = 0; i < 78; i++) { float a = i * 360f / 78f + R(-3f, 3f), r = i % 3 == 0 ? R(29f, 33f) : R(34f, 50f); if (Mathf.Abs(Mathf.DeltaAngle(a, 0f)) < 30f) { if (i % 2 == 0) continue; r = R(66f, 72f); } PineTree(k, Polar(a, r), R(6.5f, 12f), i % 5 == 0 ? Color.Lerp(Pine, Palette.Leaf, 0.4f) : Pine); }
+            for (int i = 0; i < 78; i++) { float a = i * 360f / 78f + R(-3f, 3f), r = i % 3 == 0 ? R(29f, 33f) : R(34f, 50f); if (Mathf.Abs(Mathf.DeltaAngle(a, 0f)) < 30f) { if (i % 2 == 0) continue; r = R(66f, 72f); } base.Pine(k, Polar(a, r), R(7.5f, 13f), i % 5 == 0 ? Color.Lerp(PineGreen, Palette.Leaf, 0.4f) : PineGreen); }
             // Lake with a jetty and a sailing boat behind the first base.
             k.Disc(Polar(0f, 52f, 0.04f), 0f, 21f, Color.Lerp(Palette.Sky, Palette.Team[0], 0.25f), 0.95f, Pattern.Pool, 56, 4); k.Torus(Polar(0f, 52f, 0.0f), 21.2f, 0.7f, Palette.Cream, 0.05f, Pattern.Dirt, null, 0f, 360f, 56);
             for (int i = 0; i < 12; i++) k.Box(Polar(0f, 30.5f + i * 0.95f, 0.5f), new Vector3(2.4f, 0.14f, 0.86f), Palette.WoodPale, 0.03f, 0.15f, Pattern.Wood); foreach (float z in new[] { 32f, 36f, 40f }) foreach (float x in new[] { -1.1f, 1.1f }) k.Cylinder(new Vector3(x, 0.5f, z), 0.13f, 1.5f, Log, 0.1f, Pattern.Wood);
             Vector3 s = new Vector3(8f, 0.3f, 50f); k.Ball(s, new Vector3(2.2f, 1.2f, 5f), Palette.Coral, 0.6f, Pattern.Plain, Quaternion.Euler(0f, 62f, 0f)).Cylinder(s + Vector3.up * 3f, 0.08f, 5.4f, Palette.White, 0.4f).Prism(s + new Vector3(0f, 0.9f, 0f), new[] { new Vector2(0.15f, 0f), new Vector2(2.7f, 0f), new Vector2(0.15f, 4.5f) }, 0.05f, Palette.White, 0.2f, Pattern.Plain, Quaternion.Euler(0f, 20f, 0f)).Prism(s + new Vector3(0f, 0.9f, 0f), new[] { new Vector2(-0.15f, 0f), new Vector2(-1.7f, 0f), new Vector2(-0.15f, 3.7f) }, 0.05f, Palette.Sunny, 0.2f, Pattern.Plain, Quaternion.Euler(0f, 20f, 0f));
             // Soft hills on the horizon.
-            for (int i = 0; i < 13; i++) k.Ball(Polar(i * 27.7f, 82f, -3f), new Vector3(R(34f, 48f), R(20f, 38f), 22f), Color.Lerp(Pine, Palette.Sky, R(0.35f, 0.55f)), 0.02f, Pattern.Plain, Quaternion.Euler(0f, i * 27.7f, 0f), 18);
-            _outside.Spawn("Surroundings", _root, MaterialLibrary.Toy);
+            for (int i = 0; i < 13; i++) k.Ball(Polar(i * 27.7f, 82f, -3f), new Vector3(R(34f, 48f), R(20f, 38f), 22f), Color.Lerp(PineGreen, Palette.Sky, R(0.35f, 0.55f)), 0.02f, Pattern.Plain, Quaternion.Euler(0f, i * 27.7f, 0f), 18);
+            SpawnOutside();
         }
     }
 }

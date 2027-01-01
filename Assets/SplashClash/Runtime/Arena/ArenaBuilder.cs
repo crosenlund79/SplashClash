@@ -9,7 +9,7 @@ namespace SplashClash
     /// Shared kit for arenas built in code. Gameplay geometry is one 120 degree sector repeated three times, so no side has a
     /// better start; an arena supplies its own centre, sector and dressing.
     /// </summary>
-    public abstract class ArenaBuilder
+    public abstract partial class ArenaBuilder
     {
         protected Arena _arena;
         protected Transform _root, _colliders;
@@ -44,9 +44,10 @@ namespace SplashClash
             {
                 _rot = Quaternion.Euler(0f, i * 120f, 0f);
                 _toy = new MeshKit { Root = Matrix4x4.Rotate(_rot) };
-                _paint1 = new MeshKit { Root = Matrix4x4.Rotate(_rot) };
+                _paint1 = new MeshKit { Root = Matrix4x4.Rotate(_rot) }; _leaves = new MeshKit { Root = Matrix4x4.Rotate(_rot) };
                 build(i);
                 if (_toy.VertexCount > 0) _toy.Spawn("Sector " + i, _root, MaterialLibrary.Toy);
+                if (_leaves.VertexCount > 0) _leaves.Spawn("Leaves " + i, _root, MaterialLibrary.Foliage);
                 if (_paint1.VertexCount > 0) _paint1.Spawn("Decks " + i, _root, MaterialLibrary.Paint(1));
             }
             _rot = Quaternion.identity;
@@ -61,42 +62,13 @@ namespace SplashClash
             Paintable(mc, 1);
         }
 
-        /// <summary>Leafy hiding place: people and water pass, bots cannot see through it.</summary>
-        protected void Bush(Vector3 at, float size, int seed)
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                float a = i * 60f + seed * 23f, r = i == 0 ? 0f : size * 0.52f; Vector3 o = Quaternion.Euler(0f, a, 0f) * Vector3.forward * r; float s = size * (i == 0 ? 1.15f : 0.85f + 0.12f * ((i * 3 + seed) % 3));
-                _toy.Ball(at + o + Vector3.up * s * 0.42f, new Vector3(s, s * 1.05f, s), (i + seed) % 3 == 0 ? Palette.HedgeLight : Palette.Leaf, 0.05f, Pattern.Foliage, null, 12);
-            }
-            for (int i = 0; i < 5; i++) { Vector3 o = Quaternion.Euler(-35f, i * 72f + seed * 31f, 0f) * Vector3.forward * size * 0.95f; _toy.Ball(at + o + Vector3.up * size * 0.35f, Vector3.one * 0.12f, (seed & 1) == 0 ? Palette.White : Palette.Lilac, 0.4f, Pattern.Plain, null, 8); }
-            var c = Solid("Bush", at + Vector3.up * size * 0.5f, Quaternion.identity, Layers.Bush).AddComponent<SphereCollider>(); c.radius = size * 0.85f;
-            _arena.Bushes.Add(W(at));
-        }
-
-        protected void Hedge(Vector3 at, Quaternion q, float length, float height)
-        {
-            int n = Mathf.Max(3, Mathf.RoundToInt(length / 0.62f));
-            _toy.Box(at + Vector3.up * height * 0.46f, new Vector3(length, height * 0.92f, 0.72f), Palette.Hedge, 0.16f, 0.05f, Pattern.Foliage, q);
-            for (int i = 0; i < n; i++) _toy.Ball(at + q * new Vector3((i + 0.5f) / n * length - length * 0.5f, height * 0.9f, (i & 1) == 0 ? 0.07f : -0.07f), new Vector3(0.82f, 0.42f, 0.82f), i % 3 == 0 ? Palette.HedgeLight : Palette.Hedge, 0.05f, Pattern.Foliage, null, 10);
-            SolidBox("Hedge", at + Vector3.up * height * 0.5f, new Vector3(length, height, 0.78f), q);
-        }
-
-        protected void Tree(MeshKit k, Vector3 at, float h, float crown, bool solid, Color leaf)
-        {
-            k.Capsule(at, at + Vector3.up * h * 0.75f, 0.34f, 0.22f, Palette.Trunk, 0.1f, Pattern.Wood, 10);
-            k.Ball(at + Vector3.up * h, new Vector3(crown, crown * 0.8f, crown), leaf, 0.05f, Pattern.Foliage, null, 16).Ball(at + new Vector3(crown * 0.32f, h - crown * 0.1f, 0.3f), Vector3.one * crown * 0.62f, leaf, 0.05f, Pattern.Foliage, null, 12).Ball(at + new Vector3(-crown * 0.32f, h - crown * 0.06f, -0.4f), Vector3.one * crown * 0.66f, Palette.HedgeLight, 0.05f, Pattern.Foliage, null, 12);
-            if (!solid) return;
-            var c = Solid("Trunk", at + Vector3.up * 1.6f, Quaternion.identity).AddComponent<CapsuleCollider>(); c.radius = 0.36f; c.height = 3.8f;
-        }
-
         protected void PicnicTable(Vector3 p, Quaternion q, bool parasol, Color cloth)
         {
             _toy.Box(p + Vector3.up * 0.86f, new Vector3(2.6f, 0.12f, 1.1f), Palette.WoodPale, 0.04f, 0.25f, Pattern.Wood, q);
             foreach (float z in new[] { -0.85f, 0.85f }) _toy.Box(p + q * new Vector3(0f, 0.46f, z), new Vector3(2.6f, 0.1f, 0.34f), Palette.WoodPale, 0.03f, 0.25f, Pattern.Wood, q);
-            foreach (float x in new[] { -0.9f, 0.9f }) _toy.Box(p + q * new Vector3(x, 0.42f, 0f), new Vector3(0.14f, 0.84f, 1.7f), Palette.Wood, 0.03f, 0.2f, Pattern.Wood, q);
-            _toy.Box(p + Vector3.up * 0.93f, new Vector3(1.5f, 0.03f, 1.16f), cloth, 0.01f, 0.2f, Pattern.Stripes, q);
-            _toy.Lathe(p + q * new Vector3(0.35f, 0.94f, 0.1f), new[] { new Vector2(0.11f, 0f), new Vector2(0.15f, 0.34f), new Vector2(0f, 0.32f) }, Palette.Sunny, 0.9f).Ball(p + q * new Vector3(-0.35f, 1.08f, -0.05f), new Vector3(0.5f, 0.32f, 0.32f), Palette.Hedge, 0.7f, Pattern.Plain, q);
+            Towel(p + q * new Vector3(-0.55f, 0.515f, -1.02f), q, 0.8f, 0.34f, 0.36f, cloth);
+            foreach (float x in new[] { -0.9f, 0.9f }) { foreach (float s in new[] { -1f, 1f }) _toy.Box(p + q * new Vector3(x + 0.05f * s, 0.42f, s * 0.42f), new Vector3(0.09f, 0.98f, 0.13f), Palette.Wood, 0.015f, 0.05f, Pattern.Wood, q * Quaternion.Euler(-s * 31f, 0f, 0f)); _toy.Box(p + q * new Vector3(x, 0.38f, 0f), new Vector3(0.08f, 0.12f, 1.9f), Palette.Wood, 0.015f, 0.05f, Pattern.Wood, q).Box(p + q * new Vector3(x, 0.76f, 0f), new Vector3(0.08f, 0.1f, 1f), Palette.Wood, 0.015f, 0.05f, Pattern.Wood, q); }
+            DrinksCooler(p + q * new Vector3(0.75f, 0.92f, 0.1f), q, Palette.ToyOrange); _toy.Ball(p + q * new Vector3(-0.5f, 1.06f, 0.12f), new Vector3(0.44f, 0.29f, 0.29f), Palette.Hedge, 0.4f, Pattern.Plain, q);
             if (parasol)
             {
                 _toy.Cylinder(p + Vector3.up * 1.9f, 0.045f, 2.2f, Palette.White, 0.6f);
@@ -250,7 +222,7 @@ namespace SplashClash
             new MeshKit()
                 .Torus(new Vector3(0f, 0.03f, 0f), s.Range - 0.1f, 0.06f, Palette.Water, 0.9f, Pattern.Plain, null, 0, 360, 44)
                 .Lathe(Vector3.zero, new[] { new Vector2(0.72f, 0f), new Vector2(0.72f, 0.5f), new Vector2(0.6f, 0.6f), new Vector2(0.55f, 0.6f), new Vector2(0f, 0.62f) }, Palette.White, 0.7f, Pattern.Plain, null, 26)
-                .Lathe(new Vector3(0f, 0.6f, 0f), new[] { new Vector2(0.5f, 0f), new Vector2(0.58f, 0.2f), new Vector2(0.58f, 0.95f), new Vector2(0.4f, 1.25f), new Vector2(0.16f, 1.35f), new Vector2(0f, 1.36f) }, Palette.Sky, 1f, Pattern.Plain, null, 26, true)
+                .Lathe(new Vector3(0f, 0.6f, 0f), new[] { new Vector2(0.5f, 0f), new Vector2(0.58f, 0.2f), new Vector2(0.58f, 0.95f), new Vector2(0.4f, 1.25f), new Vector2(0.16f, 1.35f), new Vector2(0f, 1.36f) }, Palette.Sky, 1f, Pattern.Tank, null, 26, true)
                 .Torus(new Vector3(0f, 0.95f, 0f), 0.585f, 0.03f, Palette.White, 0.7f, Pattern.Plain, null, 0, 360, 28).Torus(new Vector3(0f, 1.3f, 0f), 0.585f, 0.03f, Palette.White, 0.7f, Pattern.Plain, null, 0, 360, 28)
                 .Capsule(new Vector3(0f, 0.38f, 0.7f), new Vector3(0f, 0.38f, 0.95f), 0.07f, 0.07f, Palette.Coral, 0.7f).Capsule(new Vector3(0f, 0.38f, 0.95f), new Vector3(0f, 0.24f, 0.98f), 0.07f, 0.08f, Palette.Coral, 0.7f)
                 .Spawn("Tank", go.transform, MaterialLibrary.Toy);
@@ -273,30 +245,14 @@ namespace SplashClash
             _arena.AddToy(rb);
         }
 
-        protected static void House(MeshKit k, float a, float r)
-        {
-            Quaternion q = Quaternion.Euler(0f, a, 0f); Vector3 o = Polar(a, r);
-            System.Func<float, float, float, Vector3> P = (x, y, z) => o + q * new Vector3(x, y, z);
-            k.Box(P(0f, 4f, 0f), new Vector3(22f, 8f, 8f), Palette.Wall, 0.1f, 0.1f, Pattern.Plain, q);
-            k.Prism(P(0f, 8f, 0f), new[] { new Vector2(-5.2f, 0f), new Vector2(5.2f, 0f), new Vector2(0f, 4.6f) }, 24f, Palette.Roof, 0.15f, Pattern.Brick, q * Quaternion.Euler(0f, 90f, 0f));
-            k.Box(P(7f, 12.4f, 0f), new Vector3(1.6f, 3.4f, 1.6f), Palette.Terracotta, 0.05f, 0.1f, Pattern.Brick, q);
-            for (int i = 0; i < 8; i++)
-            {
-                float x = -8.2f + (i % 4) * 5.4f, y = i < 4 ? 5.8f : 2.4f;
-                if (i == 6) continue;
-                k.Box(P(x, y, -4f), new Vector3(2.4f, 2.1f, 0.25f), Palette.White, 0.05f, 0.4f, Pattern.Plain, q).Box(P(x, y, -4.1f), new Vector3(2f, 1.7f, 0.2f), Palette.Sky, 0.03f, 1f, Pattern.Plain, q).Box(P(x, y, -4.22f), new Vector3(0.1f, 1.7f, 0.06f), Palette.White, 0.02f, 0.4f, Pattern.Plain, q);
-                foreach (float s in new[] { -1f, 1f }) k.Box(P(x + s * 1.65f, y, -4.1f), new Vector3(0.75f, 2.1f, 0.14f), Palette.Mint, 0.04f, 0.3f, Pattern.Plain, q);
-                if (i < 4) { k.Box(P(x, y - 1.25f, -4.35f), new Vector3(2.3f, 0.4f, 0.55f), Palette.Terracotta, 0.06f, 0.2f, Pattern.Plain, q); for (int f = 0; f < 5; f++) k.Ball(P(x - 0.9f + f * 0.45f, y - 0.9f, -4.4f), Vector3.one * 0.45f, f % 2 == 0 ? Palette.Coral : Palette.White, 0.2f, Pattern.Plain, null, 8); }
-            }
-            k.Box(P(2.6f, 1.7f, -4.05f), new Vector3(2.1f, 3.4f, 0.25f), Palette.Coral, 0.06f, 0.5f, Pattern.Plain, q).Ball(P(3.3f, 1.7f, -4.25f), Vector3.one * 0.22f, Palette.Sunny, 0.9f);
-        }
+        protected static void House(MeshKit k, float a, float r) { Cottage(k, a, r, 22f, 7.2f, 9f, Palette.Wall, Palette.Roof, 3); }
 
         protected static void Shed(MeshKit k, float a, float r)
         {
             Quaternion q = Quaternion.Euler(0f, a, 0f); Vector3 o = Polar(a, r);
-            k.Box(o + Vector3.up * 1.7f, new Vector3(5f, 3.4f, 3.6f), Palette.Sky, 0.06f, 0.15f, Pattern.Wood, q);
-            k.Prism(o + Vector3.up * 3.4f, new[] { new Vector2(-2.4f, 0f), new Vector2(2.4f, 0f), new Vector2(0f, 1.7f) }, 5.6f, Palette.Roof, 0.15f, Pattern.Plain, q * Quaternion.Euler(0f, 90f, 0f));
-            k.Box(o + q * new Vector3(0f, 2.2f, -1.82f), new Vector3(1.4f, 1.1f, 0.1f), Palette.White, 0.04f, 0.5f, Pattern.Plain, q);
+            k.Box(o + Vector3.up * 1.7f, new Vector3(5f, 3.4f, 3.6f), Color.Lerp(Palette.Sky, Palette.Patio, 0.55f), 0.06f, 0.05f, Pattern.Siding, q);
+            k.Prism(o + Vector3.up * 3.4f, new[] { new Vector2(-2.4f, 0f), new Vector2(2.4f, 0f), new Vector2(0f, 1.7f) }, 5.6f, Palette.Roof, 0.05f, Pattern.Shingle, q * Quaternion.Euler(0f, 90f, 0f));
+            Window(k, o + q * new Vector3(0f, 2.2f, -1.82f), q, 1.3f, 1f, Palette.White);
         }
     }
 }

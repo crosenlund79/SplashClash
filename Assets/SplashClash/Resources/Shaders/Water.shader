@@ -21,12 +21,12 @@ Shader "SplashClash/Water"
                 half4 c = UNITY_ACCESS_INSTANCED_PROP(Props, _Color);
                 half3 n = normalize(i.n), v = normalize(GetCameraPositionWS() - i.ws);
                 Light l = GetMainLight();
+                // A drop shows the sky upside down: bright below, dark rim, one hard glint.
                 half f = pow(1 - saturate(dot(n, v)), 2.0);
-                half nl = saturate(dot(n, l.direction) * 0.5 + 0.5);
-                // Light glows through the far side, as in a real water balloon.
-                half through = pow(saturate(dot(-n, l.direction) * 0.5 + 0.5), 2) * 0.35;
-                half spec = pow(saturate(dot(n, normalize(l.direction + v))), 160) * 1.6;
-                half3 col = c.rgb * (0.45 + 0.7 * nl + through) + f * (0.25 + 0.35 * c.rgb) + spec;
+                half3 through = SCSky(normalize(-v * 0.6 - n * 0.9 + float3(0, 0.25, 0)));
+                half spec = pow(saturate(dot(n, normalize(l.direction + v))), 120) * 2.5;
+                half3 col = c.rgb * (0.55 + 0.5 * through) + 0.16 * through;
+                col = lerp(col, SCSky(reflect(-v, n)) * 1.05, 0.12 + 0.55 * f) + spec;
                 return half4(col, 1);
             }
             ENDHLSL }

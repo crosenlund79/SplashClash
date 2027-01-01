@@ -20,15 +20,15 @@ namespace SplashClash
                 _anim[i] = new CharacterAnimator(_rig[i], _root[i]) { Bomber = i == 1, Grounded = true };
                 if (i == 1) { _held = BalloonVisuals.Create(BalloonSize.XXL, 1, _rig[i].transform).transform; _anim[i].Held = _held; _anim[i].HeldRadius = 0.44f; }
                 new MeshKit().Cylinder(new Vector3(0f, -0.06f, 0f), 0.85f, 0.12f, Palette.White, 0.7f, Pattern.Plain, null, -1f, 40).Torus(Vector3.zero, 0.85f, 0.05f, Palette.Team[i], 0.8f, Pattern.Plain, null, 0, 360, 40).Spawn("Plinth", _root[i], MaterialLibrary.Toy);
-                var go = new GameObject("Camera"); go.transform.SetParent(transform, false); go.transform.position = _root[i].position + new Vector3(0f, i == 1 ? 1.35f : 1.1f, i == 1 ? -4.6f : -4.0f); go.transform.rotation = Quaternion.Euler(4f, 0f, 0f);
-                var cam = go.AddComponent<Camera>(); cam.targetTexture = _rt[i]; cam.fieldOfView = 34f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Palette.TeamLight[i]; cam.nearClipPlane = 0.1f; cam.farClipPlane = 9f;
+                var go = new GameObject("Camera"); go.transform.SetParent(transform, false); go.transform.position = _root[i].position + new Vector3(0f, i == 1 ? 1.5f : 1.22f, i == 1 ? -5.2f : -4.1f); go.transform.rotation = Quaternion.Euler(4f, 0f, 0f);
+                var cam = go.AddComponent<Camera>(); cam.targetTexture = _rt[i]; cam.fieldOfView = 34f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Palette.TeamLight[i]; cam.nearClipPlane = 0.1f; cam.farClipPlane = 10f;
                 cam.GetUniversalAdditionalCameraData().renderPostProcessing = false; _cam[i] = cam;
             }
             for (int i = 0; i < _gunRt.Length; i++)
             {
                 _gunRt[i] = new RenderTexture(440, 220, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "Gun " + i };
                 var root = _gunRoot[i] = new GameObject("Gun " + i).transform; root.SetParent(transform, false); root.position = new Vector3(i * 12f, -75f, 0f);
-                var k = new MeshKit(); var pt = GunVisuals.Build(k, (GunId)i, Palette.Team[0], Palette.TeamDark[0], Palette.TeamLight[0]); k.Spawn("Mesh", root, MaterialLibrary.Toy);
+                var k = new MeshKit(); var pt = GunVisuals.Build(k, (GunId)i, 0); k.Spawn("Mesh", root, MaterialLibrary.Toy);
                 foreach (var r in root.GetComponentsInChildren<Transform>()) if (r != root) r.localPosition = new Vector3(0f, 0f, -(pt.muzzle.z - 0.3f) * 0.5f);
                 var go = new GameObject("Gun camera"); go.transform.SetParent(transform, false); go.transform.position = root.position + new Vector3(0f, 0.12f, -3f); go.transform.rotation = Quaternion.Euler(2.5f, 0f, 0f);
                 var cam = go.AddComponent<Camera>(); cam.targetTexture = _gunRt[i]; cam.fieldOfView = 13.5f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Color.Lerp(Palette.TeamLight[0], Color.white, 0.45f); cam.nearClipPlane = 0.5f; cam.farClipPlane = 6f; cam.GetUniversalAdditionalCameraData().renderPostProcessing = false; _gunCam[i] = cam;

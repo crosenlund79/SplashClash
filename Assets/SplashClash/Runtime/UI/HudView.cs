@@ -102,10 +102,12 @@ namespace SplashClash
             var me = Me; if (me == null || h.attacker == null) return;
             if (h.attacker == me && h.victim != me)
             {
-                _cross.Mark(h.tier, h.heat, h.knockout);
-                if (h.tier == HitTier.Power) AudioManager.PlayUi(Sfx.MarkPower, 0.7f);
-                else if (h.tier == HitTier.Direct) AudioManager.PlayUi(Sfx.MarkDirect, 0.55f);
-                else AudioManager.PlayUi(Sfx.HitMarker, h.tier == HitTier.Light ? 0.22f + 0.12f * h.heat : 0.3f, h.tier == HitTier.Light ? 1f + 0.35f * h.heat : 0.85f);
+                _cross.Mark(h.tier, h.heat, h.knockout, h.knockout ? 1f : h.victim.SoakShare); _hitAt[h.victim] = Time.time;
+                if (h.tier == HitTier.Power) AudioManager.PlayUi(Sfx.MarkPower, 0.85f);
+                else if (h.tier == HitTier.Direct) AudioManager.PlayUi(Sfx.MarkDirect, 0.75f);
+                else if (h.tier == HitTier.Indirect) AudioManager.PlayUi(Sfx.MarkSplash, 0.65f);
+                // Stream ticks climb while the jet stays on target.
+                else AudioManager.PlayUi(Sfx.MarkStream, 0.5f + 0.15f * h.heat, 1f + 0.4f * h.heat);
                 if (h.tier == HitTier.Power && h.kind == HitKind.Balloon && h.size == BalloonSize.XXL) _app.Camera.Punch(0.35f);
             }
             else if (h.victim == me && h.attacker != me)
@@ -176,6 +178,7 @@ namespace SplashClash
             _cross.Ammo = gunOut ? eq.AmmoShare : -1f; _cross.GunReload = gunOut && eq.Reloading ? eq.ReloadShare : -1f; _cross.Spread = gunOut ? Mathf.Min(24f, eq.Gun.shot.spread * 1.1f) : 0f;
             _cross.OnEnemy = _app.Camera.AimedAt != null && _app.Camera.AimedAt.Team != me.Team && _app.Camera.AimedAt.InPlay;
             { Vector3 v; var w = gunOut ? eq.Gun.shot : me.Class.primary; if (gunOut) b = null; float sp = b != null ? Mathf.Lerp(b.Balloon.minLaunchSpeed, b.Balloon.maxLaunchSpeed, b.Charging ? b.Charge : b.Balloon.quickThrowCharge) : w.speed; _cross.InRange = Ballistics.Solve(me.Chest, me.AimPoint, sp, b != null ? b.Balloon.gravityScale : w.gravityScale, out v); }
+            { var pc = _app.Camera; Vector3 v = pc.Blocked ? pc.Cam.WorldToViewportPoint(pc.BlockedPoint) : Vector3.zero; _cross.IsBlocked = pc.Blocked && v.z > 0.2f; _cross.Blocked = new Vector2(v.x * _tags.contentRect.width, (1f - v.y) * _tags.contentRect.height); }
             for (int i = 0; i < 4; i++) _cross.FromLife[i] = Mathf.Max(0f, _cross.FromLife[i] - dt * 1.4f);
             _cross.MarkDirtyRepaint();
 
@@ -192,7 +195,7 @@ namespace SplashClash
             {
                 _boundSetup = m.Setup; _bar.style.display = ground ? DisplayStyle.Flex : DisplayStyle.None; _mode.text = lab ? "" : m.Setup.ModeName;
                 for (int i = 0; i < Teams.Max; i++) { _seg[i].style.display = _chip[i].style.display = i < sides ? DisplayStyle.Flex : DisplayStyle.None; _shown[i] = 0f; }
-                foreach (var f in _feeds) f.e.RemoveFromHierarchy(); _feeds.Clear();
+                foreach (var f in _feeds) f.e.RemoveFromHierarchy(); _feeds.Clear(); _hitAt.Clear();
             }
             float top = 0f; for (int i = 0; i < sides; i++) top = Mathf.Max(top, m.Standing(i));
             for (int i = 0; i < sides; i++)
@@ -240,6 +243,9 @@ namespace SplashClash
             _promptKey.text = key; _promptText.text = text;
         }
 
+        readonly Dictionary<Participant, float> _hitAt = new Dictionary<Participant, float>();
+        float SinceHit(Participant p) { float t; return _hitAt.TryGetValue(p, out t) ? Time.time - t : 99f; }
+
         void Tags(MatchManager m, Participant me)
         {
             int n = 0; var cam = _app.Camera.Cam; float w = _tags.contentRect.width, h = _tags.contentRect.height;
@@ -248,7 +254,8 @@ namespace SplashClash
                 {
                     if (p == me || !p.InPlay) continue;
                     bool ally = p.Team == me.Team; float d = Vector3.Distance(p.Position, cam.transform.position);
-                    if (!ally && !(_app.Camera.AimedAt == p || (d < 13f && p.LastAttacker == me)) ) continue;
+                    float since = ally ? 99f : SinceHit(p);
+                    if (!ally && !(_app.Camera.AimedAt == p || since < 2.5f || (d < 13f && p.LastAttacker == me)) ) continue;
                     if (!ally && !World.Clear(cam.transform.position, p.Chest)) continue;
                     Vector3 v = cam.WorldToViewportPoint(p.Head + Vector3.up * 0.55f); if (v.z < 0.5f || v.x < -0.05f || v.x > 1.05f || v.y < 0f || v.y > 1f) continue;
                     if (n == _tagPool.Count)
@@ -258,6 +265,8 @@ namespace SplashClash
                     }
                     var g = _tagPool[n++]; g.e.style.display = DisplayStyle.Flex; g.e.style.left = v.x * w; g.e.style.top = (1f - v.y) * h; g.name.text = d < 16f ? p.DisplayName : ""; g.icon.Icon = Teams.Symbols[p.Team]; g.icon.Color = Color.Lerp(Palette.Team[p.Team], Color.white, 0.2f);
                     g.fill.style.width = Length.Percent(p.SoakShare * 100f); g.fill.style.backgroundColor = Palette.Danger; g.fill.parent.style.visibility = p.SoakShare > 0.02f ? Visibility.Visible : Visibility.Hidden; g.e.style.opacity = ally ? 0.9f : 1f;
+                    // The bar jumps with every hit of mine.
+                    float bump = Mathf.Clamp01(1f - since * 5f); g.fill.parent.style.scale = new Scale(new Vector3(1f + 0.25f * bump, 1f + 0.9f * bump, 1f)); if (bump > 0f) g.fill.style.backgroundColor = Color.Lerp(Palette.Danger, Color.white, bump * 0.7f);
                 }
             for (; n < _tagPool.Count; n++) _tagPool[n].e.style.display = DisplayStyle.None;
         }

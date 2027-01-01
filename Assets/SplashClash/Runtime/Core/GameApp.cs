@@ -76,6 +76,7 @@ namespace SplashClash
             m.SetColor("_Top", new[] { new Color(0.27f, 0.6f, 0.93f), new Color(0.24f, 0.62f, 0.96f), new Color(0.36f, 0.58f, 0.88f) }[i]);
             m.SetColor("_Horizon", new[] { new Color(0.82f, 0.94f, 1f), new Color(0.86f, 0.97f, 0.98f), new Color(1f, 0.88f, 0.72f) }[i]);
             m.SetColor("_Ground", new[] { new Color(0.62f, 0.78f, 0.55f), new Color(0.6f, 0.8f, 0.52f), new Color(0.5f, 0.62f, 0.45f) }[i]);
+            foreach (var c in new[] { "Top", "Horizon", "Ground" }) Shader.SetGlobalColor("_SCSky" + c, m.GetColor("_" + c));
             AudioManager.Ambience(i);
         }
 
@@ -97,7 +98,13 @@ namespace SplashClash
             Camera.Sensitivity = FrogBoxSettings.GetFloat("sensitivity", 1f); Camera.InvertY = FrogBoxSettings.GetBool("invertY"); Camera.Fov = Mathf.Clamp(FrogBoxSettings.GetFloat("fov", 62f), 50f, 85f); Camera.ShakeScale = Mathf.Clamp01(FrogBoxSettings.GetFloat("shake", 1f));
         }
 
-        public void ApplyQuality() { int q = QualitySettings.GetQualityLevel(); FxManager.Density = q == 0 ? 0.4f : q == 1 ? 0.75f : 1f; }
+        public void ApplyQuality()
+        {
+            int q = QualitySettings.GetQualityLevel(); FxManager.Density = q == 0 ? 0.4f : q == 1 ? 0.75f : 1f;
+            // Water bends the picture behind it on High only: that needs a copy of the frame.
+            bool bend = q >= 2; Shader.SetGlobalFloat("_SCRefract", bend ? 1f : 0f); if (Camera) Camera.Cam.GetUniversalAdditionalCameraData().requiresColorOption = bend ? CameraOverrideOption.On : CameraOverrideOption.Off;
+            GrassField.Range = q == 0 ? 0f : q == 1 ? 12f : 20f; Shader.SetGlobalFloat("_SCGrassRange", GrassField.Range);
+        }
 
         public void SaveSettings() { FrogBoxSettings.SetFloat("sensitivity", Sensitivity); FrogBoxSettings.SetBool("invertY", InvertY); FrogBoxSettings.SetFloat("fov", Fov); FrogBoxSettings.SetFloat("shake", ShakeScale); FrogBoxSettings.SetInt("difficulty", _difficulty); FrogBoxSettings.Save(); }
         public void NextDifficulty(int step = 1) { _difficulty = (_difficulty + step + GameConfig.Active.difficulties.Length) % GameConfig.Active.difficulties.Length; SaveSettings(); }

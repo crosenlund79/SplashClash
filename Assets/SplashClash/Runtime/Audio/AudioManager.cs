@@ -10,7 +10,8 @@ namespace SplashClash
         Spray, WideBurst, Cannon, SlugHit, PressureBlast, Patter, HitBody, Bonk, Throw, ChargeFull, BurstSmall, BurstMedium, BurstLarge, BurstXXL,
         Boing, Trip, Yelp, Soaked, BubblePop, Respawn, Refill, Empty, Select, Step, StepWet, Jump, Land, Ability, Inflate, Deflate, Sprinkler, Barrel, Ready,
         Countdown, Go, FinalTick, Whistle, Victory, Defeat, Click, Hover, Headshot, Ragdoll, HitMarker,
-        GunPistol, GunRapid, GunRifle, GunLong, GunDrench, PumpUp, Reload, ReloadDone, Swap, StreamHit, SplashHit, DirectHit, PowerHit, MarkDirect, MarkPower, Cloth, ShakeOff, Drop, Cheer, ZoneMove, ZoneGain, Score
+        GunPistol, GunRapid, GunRifle, GunLong, GunDrench, PumpUp, Reload, ReloadDone, Swap, StreamHit, SplashHit, DirectHit, PowerHit, MarkDirect, MarkPower, Cloth, ShakeOff, Drop, Cheer, ZoneMove, ZoneGain, Score,
+        MarkStream, MarkSplash
     }
 
     /// <summary>
@@ -24,9 +25,9 @@ namespace SplashClash
         AudioClip[][] _clips;
         readonly float[] _last = new float[Enum.GetValues(typeof(Sfx)).Length];
         readonly List<AudioSource> _pool = new List<AudioSource>();
-        AudioSource _ui, _ambience;
-        int _next;
-        static readonly Dictionary<Sfx, float> s_gap = new Dictionary<Sfx, float> { { Sfx.Patter, 0.05f }, { Sfx.Spray, 0.03f }, { Sfx.Step, 0.04f }, { Sfx.StepWet, 0.04f }, { Sfx.HitMarker, 0.07f }, { Sfx.Refill, 0.06f }, { Sfx.StreamHit, 0.045f }, { Sfx.Cloth, 0.08f }, { Sfx.Drop, 0.12f }, { Sfx.GunRapid, 0.035f }, { Sfx.GunRifle, 0.05f }, { Sfx.Cheer, 0.4f } };
+        AudioSource _ambience; readonly AudioSource[] _ui = new AudioSource[4];
+        int _next, _nextUi;
+        static readonly Dictionary<Sfx, float> s_gap = new Dictionary<Sfx, float> { { Sfx.Patter, 0.05f }, { Sfx.Spray, 0.03f }, { Sfx.Step, 0.04f }, { Sfx.StepWet, 0.04f }, { Sfx.HitMarker, 0.07f }, { Sfx.MarkStream, 0.055f }, { Sfx.MarkSplash, 0.08f }, { Sfx.Refill, 0.06f }, { Sfx.StreamHit, 0.045f }, { Sfx.Cloth, 0.08f }, { Sfx.Drop, 0.12f }, { Sfx.GunRapid, 0.035f }, { Sfx.GunRifle, 0.05f }, { Sfx.Cheer, 0.4f } };
 
         void Awake()
         {
@@ -47,7 +48,7 @@ namespace SplashClash
                 a.playOnAwake = false; a.spatialBlend = 0.9f; a.rolloffMode = AudioRolloffMode.Linear; a.minDistance = 4f; a.maxDistance = 38f; a.dopplerLevel = 0f; a.spread = 40f;
                 _pool.Add(a);
             }
-            _ui = gameObject.AddComponent<AudioSource>(); _ui.spatialBlend = 0f; _ui.playOnAwake = false; _ui.ignoreListenerPause = true;
+            for (int i = 0; i < _ui.Length; i++) { _ui[i] = gameObject.AddComponent<AudioSource>(); _ui[i].spatialBlend = 0f; _ui[i].playOnAwake = false; _ui[i].ignoreListenerPause = true; }
             _ambience = gameObject.AddComponent<AudioSource>(); _ambience.spatialBlend = 0f; _ambience.loop = true;
             Refresh(default);
             FrogBoxAudio.VolumeChanged += Refresh;
@@ -97,8 +98,9 @@ namespace SplashClash
             if (!Allowed(s)) return;
             var clip = Pick(s);
             if (clip == null) return;
-            s_i._ui.pitch = pitch;
-            s_i._ui.PlayOneShot(clip, volume * FrogBoxAudio.GetSourceScale(FrogBoxAudioChannel.Ui));
+            // Several sources, so a pitched tick never bends a sound that is still ringing.
+            var ui = s_i._ui[s_i._nextUi = (s_i._nextUi + 1) % s_i._ui.Length]; ui.pitch = pitch;
+            ui.PlayOneShot(clip, volume * FrogBoxAudio.GetSourceScale(FrogBoxAudioChannel.Ui));
         }
     }
 }

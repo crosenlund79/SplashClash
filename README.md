@@ -2,12 +2,12 @@
 
 Three arenas, four ways to play, nobody stays dry. A playful third-person water battle by FrogBox Games where **covering the ground wins** the main mode, and a well-thrown water balloon sends people flying.
 
-![Live match](docs/media/m002/match_backyard.jpg)
+![Live match](docs/media/m003/match_backyard.jpg)
 
-Milestone **M002 - Total Soakdown**: Splash Battle, Water Fight, Free-for-All and King of the Splash, against bots, in Backyard Blitz, Neighborhood Park and Summer Camp. Three classes, four balloon sizes, five water guns.
+Milestone **M003 - Backyard Water War**: Splash Battle, Water Fight, Free-for-All and King of the Splash, against bots, in Backyard Blitz, Neighborhood Park and Summer Camp. Three classes, four balloon sizes, five water guns.
 
-![Neighborhood Park](docs/media/m002/arena_park.jpg)
-![Summer Camp](docs/media/m002/arena_camp.jpg)
+![Neighborhood Park](docs/media/m003/arena_park.jpg)
+![XXL balloon](docs/media/m003/xxl_burst.jpg)
 
 ## Play
 

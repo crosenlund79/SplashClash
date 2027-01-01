@@ -1,4 +1,4 @@
-"""Synthesises every placeholder sound of Splash Clash. Original, no samples. Usage: python Tools/generate_sfx.py [--m002 for the second set only]
+"""Synthesises every placeholder sound of Splash Clash. Original, no samples. Usage: python Tools/generate_sfx.py [--m002 or --m003 for that set only]
 Replace any Resources/Audio/Sfx/<Name>_<n>.wav by hand (for example with ElevenLabs output); the game picks files by name."""
 import os, sys, wave
 import numpy as np
@@ -161,6 +161,19 @@ def soakdown():
         for dt, f in ((0, 740), (0.33, 587)): b = np.sin(2 * np.pi * f * t(0.26)) * np.sin(np.pi * t(0.26) / 0.26) * 0.03; k = int((o + dt) * SR); y[k:k + len(b)] += b
     save("Ambience", 2, loop(chirps(y, d, 6, 2200, 3400, 0.03)), 0.3)
 
+def waterwar():
+    """M003 set: hit confirmation that cuts through the splashing. Own random stream."""
+    global rng
+    rng = np.random.default_rng(303)
+    N = lambda n, k, f, p=0.85: [save(n, i, f(), p) for i in range(k)]
+    # Wet tick, hollow wash, wooden knock, bright chord: four sounds that cannot be confused.
+    N("MarkStream", 3, lambda: mix((0, sweep(0.055, rng.uniform(1250, 1330), 2100) * env(0.055, 0.0015, 55)), (0, pop(3600, 0.015) * 0.35)), 0.6)
+    N("MarkSplash", 2, lambda: mix((0, sweep(0.13, 520, 330) * env(0.13, 0.008, 22)), (0, splash(0.16, 900, 4200, 0.02, 24) * 0.5)), 0.6)
+    N("MarkDirect", 1, lambda: mix((0, marimba(1047, 0.2)), (0, pop(2600, 0.03) * 0.5), (0.05, marimba(1568, 0.22) * 0.9)), 0.7)
+    N("MarkPower", 1, lambda: mix((0, thump(0.12, 300, 120, 22) * 0.9), (0, marimba(784, 0.35)), (0.05, marimba(1175, 0.35)), (0.1, marimba(1568, 0.45)), (0.1, bell(2349, 0.5, 8) * 0.5)), 0.8)
+
 if __name__ == "__main__":
-    if "--m002" not in sys.argv: main()
-    soakdown()
+    only = [a for a in sys.argv[1:] if a.startswith("--m")]
+    if not only: main()
+    if not only or "--m002" in only: soakdown()
+    waterwar()  # last, because it replaces two sounds of the older set

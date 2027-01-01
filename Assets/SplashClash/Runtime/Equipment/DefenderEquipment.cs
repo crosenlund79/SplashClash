@@ -30,10 +30,10 @@ namespace SplashClash
             if (!Spend(w.waterCost)) { PrimaryTimer = 0.2f; return; }
             PrimaryTimer = w.interval;
             Vector3 m = MuzzlePosition();
-            World.Bolts.Fire(P, w, m, AimVelocity(m, w.speed, w.gravityScale), 0.2f, 1f, true);
+            World.Bolts.Fire(P, w, m, AimVelocity(m, w.speed, w.gravityScale), 0.2f, 1f, WaterStyle.Slug);
             RecoilAmount = 1.2f;
             Vector3 back = -P.transform.forward; P.Motor.AddPush(back * 2f);
-            FxManager.Mist(m, P.transform.forward, Palette.TeamLight[P.Team], 7);
+            FxManager.Muzzle(P.Rig.Muzzle.position, P.Rig.Muzzle.forward, P.Team, WaterStyle.Slug, 1f);
             AudioManager.Play(Sfx.Cannon, m, 0.85f);
         }
 

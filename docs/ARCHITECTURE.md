@@ -1,4 +1,4 @@
-# Architecture and decisions (M002)
+# Architecture and decisions (M003)
 
 Code: `Assets/SplashClash/`. One scene with one `GameApp` object; everything else is built at start.
 
@@ -24,10 +24,13 @@ Code: `Assets/SplashClash/`. One scene with one `GameApp` object; everything els
 - **Hits are reported by the victim.** `Participant.ReceiveHit` raises `GameEvents.Hit` with a `HitReport` after soak and reaction were applied. Crosshair, lens, sounds and body splashes use nothing else, so feedback cannot appear for a miss.
 - **A side is an index.** Free-for-All gives every player their own of the six side indices, so friendly fire, paint and scoring need no special case. Sides 4-6 use a second paint texture that the shader reads only when needed.
 - **Guns live in the `Equipment` base**, defined in code in `Guns.All`. Class kits do not know about them; the base withholds their triggers while the gun is out.
+- **Drawn water is the tested water.** `WaterBoltSystem` draws ribbons through the positions of the bolts that do the hit tests; `WaterStyle` only changes their look.
+- **Plants are leaf cards and instanced grass.** `ArenaBuilder.Nature` builds trees and hedges from a code-drawn `LeafAtlas`; `GrassField` draws blades in patches near the camera. Neither has gameplay meaning.
+- **Look follows quality.** Grass distance, effect density and refraction scale with the graphics preset (`GameApp.ApplyQuality`).
 - **Arenas load on demand** and replace each other within a frame. Bushes have their own layer that only blocks bot sight.
 
 ## Automated runs of a build
-`-scSim N -scOut file` (headless bot matches, add `-batchmode -nographics`, optional `-scDiff 0..2 -scSeed n -scLen s`), `-scPlaytest`, `-scCombat` (hit reports, misses and reloads of every weapon), `-scPerf 1 -scQuality 0..2`, `-scTour dir` (every arena, mode and gun), `-scThumbs dir` (setup pictures), `-scCapture dir`, `-scClip dir`. `-scSim` and `-scPerf` also take `-scMode 0..3 -scArena 0..2 -scTeams -scPer -scSolo`. They write a report and exit 0 on success.
+`-scSim N -scOut file` (headless bot matches, add `-batchmode -nographics`, optional `-scDiff 0..2 -scSeed n -scLen s`), `-scPlaytest`, `-scCombat` (hit reports, misses and reloads of every weapon), `-scPerf 1 -scQuality 0..2`, `-scTour dir` (every arena, mode and gun), `-scStudio dir -scPart c|g|w|a|u` (close-ups of characters, guns, balloons, arenas, interface), `-scThumbs dir` (setup pictures), `-scCapture dir`, `-scClip dir`. `-scSim` and `-scPerf` also take `-scMode 0..3 -scArena 0..2 -scTeams -scPer -scSolo`. They write a report and exit 0 on success.
 
 ## Foundation
 Bootstrapped with `_StarterUnityPack` 1.2.0 (graphics-presets, perf-overlay, audio-volume, settings) and GameDevTracker 0.2.3. Both were available; nothing was substituted.

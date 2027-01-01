@@ -77,7 +77,7 @@ namespace SplashClash
             foreach (var b in new[] { Btn("Settings", () => { _back = Screen.Main; Show(Screen.Settings); }), Btn("Controls", () => { _back = Screen.Main; Show(Screen.Controls); }), Btn("Quit", _app.Quit) }) { b.style.width = 300; b.style.alignSelf = Align.FlexStart; col.Add(b); }
             var lab = Btn("Impact Lab: just throw things", () => _app.StartLab(ClassId.Bomber), "btn-small", "btn-ghost"); lab.style.alignSelf = Align.FlexStart; lab.style.marginTop = 26; col.Add(lab);
             e.Add(col);
-            var v = Text("Total Soakdown  -  v" + Application.version, "muted"); v.style.position = Position.Absolute; v.style.right = 28; v.style.bottom = 20; v.style.color = Color.white; v.style.fontSize = 18; e.Add(v);
+            var v = Text("Backyard Water War  -  v" + Application.version, "muted"); v.style.position = Position.Absolute; v.style.right = 28; v.style.bottom = 20; v.style.color = Color.white; v.style.fontSize = 18; e.Add(v);
             return e;
         }
 
